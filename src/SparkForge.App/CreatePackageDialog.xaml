@@ -1,0 +1,110 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Window x:Class="SparkForge.App.CreatePackageDialog" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="Create Mod Package" Icon="Assets/SparkForgeApp.ico" Width="780" Height="720" MinWidth="540" MinHeight="480" MaxHeight="960" WindowStartupLocation="CenterOwner" ShowInTaskbar="False" xmlns:app="clr-namespace:SparkForge.App;assembly=SparkForge.App">
+  <FrameworkElement.Resources>
+    <ResourceDictionary>
+      <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
+    </ResourceDictionary>
+  </FrameworkElement.Resources>
+  <Grid Background="{DynamicResource SparkBackgroundBrush}">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="*" />
+      <RowDefinition Height="Auto" />
+    </Grid.RowDefinitions>
+    <Border Padding="18,14" Background="#20243A">
+      <StackPanel>
+        <TextBlock FontSize="22" FontWeight="SemiBold" Foreground="#FFFFFFFF" Text="Create Mod Package" />
+        <TextBlock Margin="0,4,0,0" Foreground="#DDE2F2" Text="Name it, review the exact layout, then create one verified package transaction." TextWrapping="Wrap" />
+      </StackPanel>
+    </Border>
+    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+      <Grid Margin="18">
+        <StackPanel Visibility="{Binding IsEntryStep, Converter={StaticResource BooleanToVisibilityConverter}}">
+          <TextBlock FontSize="17" FontWeight="SemiBold" Text="Step 1 — Name and destination" />
+          <TextBlock Margin="0,14,0,4" FontWeight="SemiBold" Text="Package / mod name" />
+          <TextBox AutomationProperties.Name="Package name" MinHeight="32" Text="{Binding PackageName, UpdateSourceTrigger=PropertyChanged}" />
+          <TextBlock Margin="0,14,0,4" FontWeight="SemiBold" Text="Destination profile" />
+          <ComboBox AutomationProperties.Name="Destination profile" MinHeight="32" ItemsSource="{Binding OutputProfiles}" SelectedItem="{Binding SelectedProfile}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <StackPanel>
+                  <TextBlock FontWeight="SemiBold" Text="{Binding DisplayName}" />
+                  <TextBlock Foreground="#555A6B" TextTrimming="CharacterEllipsis" Text="{Binding RootPath}" />
+                </StackPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ComboBox>
+          <TextBlock Margin="0,5,0,0" Foreground="#555A6B" TextWrapping="Wrap" Text="{Binding DetectedDestination}" />
+          <TextBlock Margin="0,4,0,0" Foreground="#9A5B00" TextWrapping="Wrap" Text="{Binding ProfileWarning}" />
+          <TextBlock Margin="0,14,0,4" FontWeight="SemiBold" Text="Starter template (optional)" />
+          <ComboBox AutomationProperties.Name="Starter template" MinHeight="32" DisplayMemberPath="DisplayName" ItemsSource="{Binding TemplateChoices}" SelectedItem="{Binding SelectedTemplate}" />
+          <CheckBox Margin="0,14,0,0" Content="Register Direct JSON in JsonFiles.json" IsChecked="{Binding RegisterWithJsonFiles}" IsEnabled="{Binding RegistrationAvailable}" />
+          <Expander Margin="0,14,0,0" Header="Advanced options" IsExpanded="{Binding AdvancedOptionsVisible}">
+            <StackPanel Margin="14,8,0,0">
+              <TextBlock Margin="0,4,0,4" FontWeight="SemiBold" Text="JSON filename override" />
+              <TextBox Text="{Binding JsonFilenameOverride, UpdateSourceTrigger=PropertyChanged}" />
+              <TextBlock Margin="0,12,0,4" FontWeight="SemiBold" Text="Destination root override" />
+              <Grid>
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBox Text="{Binding DestinationOverride, UpdateSourceTrigger=PropertyChanged}" />
+                <Button Grid.Column="1" Margin="8,0,0,0" Content="Browse…" Command="{Binding BrowseDestinationCommand}" />
+              </Grid>
+              <CheckBox Margin="0,12,0,0" Content="Allow an existing empty package folder" IsChecked="{Binding AllowExistingEmptyFolder}" />
+            </StackPanel>
+          </Expander>
+        </StackPanel>
+        <StackPanel Visibility="{Binding IsPreviewStep, Converter={StaticResource BooleanToVisibilityConverter}}">
+          <TextBlock FontSize="17" FontWeight="SemiBold" Text="Step 2 — Preview and create" />
+          <TextBlock Margin="0,12,0,3" FontWeight="SemiBold" Text="Final JSON destination" />
+          <TextBlock TextWrapping="Wrap" Text="{Binding PreviewDestination}" />
+          <TextBlock Margin="0,14,0,4" FontWeight="SemiBold" Text="Package tree" />
+          <Border Padding="10" Background="#F3F4F8" BorderBrush="#D8DCE8" BorderThickness="1">
+            <TextBlock FontFamily="Consolas" TextWrapping="Wrap" Text="{Binding PreviewTree}" />
+          </Border>
+          <TextBlock Margin="0,14,0,4" FontWeight="SemiBold" Text="Operations" />
+          <TextBlock TextWrapping="Wrap" Text="{Binding PreviewOperations}" />
+          <TextBlock Margin="0,14,0,2" TextWrapping="Wrap" Text="{Binding PreviewManifestStatus}" />
+          <TextBlock Margin="0,2" TextWrapping="Wrap" Text="{Binding PreviewRegistrationStatus}" />
+          <TextBlock Margin="0,2" TextWrapping="Wrap" Text="{Binding MirrorStatus}" />
+          <Expander Margin="0,10,0,0" Header="Inspect JsonFiles.json before / after">
+            <TextBox Margin="0,6,0,0" Padding="8" FontFamily="Consolas" IsReadOnly="True" AcceptsReturn="True" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" MaxHeight="240" Text="{Binding RegistrationBeforeAfter, Mode=OneWay}" />
+          </Expander>
+          <TextBlock Margin="0,12,0,0" Foreground="#9A5B00" TextWrapping="Wrap" Text="{Binding PreviewWarnings}" />
+          <TextBlock Margin="0,8,0,0" Foreground="#9A2E2E" TextWrapping="Wrap" Text="{Binding PreviewErrors}" />
+          <Border Margin="0,16,0,0" Padding="12" Background="#EEF6F0" BorderBrush="#BDD7C2" BorderThickness="1" Visibility="{Binding IsCompleted, Converter={StaticResource BooleanToVisibilityConverter}}">
+            <StackPanel>
+              <TextBlock FontSize="16" FontWeight="SemiBold" Text="Package result" />
+              <TextBlock Margin="0,6,0,0" TextWrapping="Wrap" Text="{Binding ResultSummary}" />
+              <TextBlock Margin="0,6,0,0" TextWrapping="Wrap" Text="{Binding ResultPaths}" />
+              <TextBlock Margin="0,4,0,0" TextWrapping="Wrap" Text="{Binding ResultBackup}" />
+              <WrapPanel Margin="0,10,0,0">
+                <Button Content="Open Package Folder" Command="{Binding OpenPackageFolderCommand}" />
+                <Button Content="Open JSON Folder" Command="{Binding OpenJsonFolderCommand}" />
+                <Button Content="Retry Registration" Command="{Binding RetryRegistrationCommand}" />
+              </WrapPanel>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </Grid>
+    </ScrollViewer>
+    <Border Grid.Row="2" Padding="14,10" Background="#EEF0F6">
+      <Grid>
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+        <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding StatusMessage}" />
+        <StackPanel Grid.Column="1" Orientation="Horizontal">
+          <Button Content="Back" Command="{Binding BackCommand}" Visibility="{Binding IsPreviewStep, Converter={StaticResource BooleanToVisibilityConverter}}" />
+          <Button Content="Preview" Command="{Binding PreviewCommand}" Visibility="{Binding IsEntryStep, Converter={StaticResource BooleanToVisibilityConverter}}" />
+          <Button Content="Create" Command="{Binding CreateCommand}" Visibility="{Binding IsPreviewStep, Converter={StaticResource BooleanToVisibilityConverter}}" />
+          <Button Content="Done" Command="{Binding DoneCommand}" Visibility="{Binding IsCompleted, Converter={StaticResource BooleanToVisibilityConverter}}" />
+          <Button Content="Close" Command="{Binding CancelCommand}" />
+        </StackPanel>
+      </Grid>
+    </Border>
+  </Grid>
+</Window>

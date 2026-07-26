@@ -1,0 +1,13 @@
+{
+  "ZeroSparkVersion": 1,
+  "INPUT_GROUP_NAME": {
+    "SetAdditionalBlast": {
+      "TargetCharacterID": "INPUT_TARGET_ID",
+      "AbilityToSwap": "Blast 1",
+      "SourceCharacterID": "INPUT_SOURCE_ID",
+      "UseModifiedBulletVisual": false,
+      "NotToBeAddedAsCapsule": false,
+      "BuffFormTriggerKey": ""
+    }
+  }
+}

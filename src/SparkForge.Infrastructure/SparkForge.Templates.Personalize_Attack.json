@@ -1,0 +1,15 @@
+{
+  "ZeroSparkVersion": 1,
+  "INPUT_GROUP_NAME": {
+    "PersonalizeAttack": {
+      "TargetCharacterID": "INPUT_TARGET_ID",
+      "AbilityToPersonalize": "Blast1",
+      "AbilityName": "INPUT_DISPLAY_NAME",
+      "AbilityCost": 2,
+      "SupportCharacter1": "",
+      "SupportCharacter1CostumeNumb": 0,
+      "SupportCharacter2": "",
+      "SupportCharacter2CostumeNumb": 0
+    }
+  }
+}

@@ -1,0 +1,754 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Window x:Class="SparkForge.App.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:views="clr-namespace:SparkForge.App.Views" xmlns:viewModels="clr-namespace:SparkForge.App.ViewModels" Title="SparkForge AIO" Width="1280" Height="820" MinWidth="760" MinHeight="560" Icon="Assets/SparkForgeApp.ico" WindowStartupLocation="CenterScreen" xmlns:app="clr-namespace:SparkForge.App">
+  <UIElement.InputBindings>
+    <KeyBinding Key="O" Modifiers="Control" Command="{Binding Project.OpenCommand}" />
+    <KeyBinding Key="N" Modifiers="Control" Command="{Binding Project.CreatePackageCommand}" />
+    <KeyBinding Key="S" Modifiers="Control" Command="{Binding Project.SaveCommand}" />
+    <KeyBinding Key="S" Modifiers="Control+Shift" Command="{Binding Project.SaveAsCommand}" />
+  </UIElement.InputBindings>
+  <Grid Background="{DynamicResource SparkBackgroundBrush}">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="*" />
+      <RowDefinition Height="Auto" />
+    </Grid.RowDefinitions>
+    <Border Padding="16,10" Background="{DynamicResource SparkHeaderBrush}">
+      <DockPanel LastChildFill="True">
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+          <TextBlock Margin="4,0" VerticalAlignment="Center" Foreground="#DDE4FF" Text="Theme" />
+          <ComboBox Width="105" AutomationProperties.Name="Application theme" ItemsSource="{Binding ThemeChoices}" SelectedItem="{Binding Theme}" />
+          <Button AutomationProperties.Name="Toggle Simple and Advanced mode" Command="{Binding ToggleModeCommand}" Content="{Binding ModeLabel}" />
+        </StackPanel>
+        <StackPanel VerticalAlignment="Center">
+          <TextBlock FontSize="22" FontWeight="SemiBold" Foreground="#FFFFFFFF" Text="SparkForge AIO" />
+          <TextBlock Foreground="#DDE4FF" Text="Native ZeroSpark Quick Build, visual graph, diagnostics, files, and package workspace" TextTrimming="CharacterEllipsis" />
+        </StackPanel>
+      </DockPanel>
+    </Border>
+    <Border Grid.Row="1" Margin="10,8" Padding="10" Style="{DynamicResource CardBorderStyle}">
+      <DockPanel>
+        <WrapPanel DockPanel.Dock="Right">
+          <Button Content="Create Mod Package" Command="{Binding Project.CreatePackageCommand}" />
+          <Button Content="Open JSON" Command="{Binding Project.OpenCommand}" />
+          <Button Content="Save" Command="{Binding Project.SaveCommand}" />
+        </WrapPanel>
+        <StackPanel>
+          <TextBlock FontSize="16" FontWeight="SemiBold" Text="{Binding Project.ProjectDisplayName}" />
+          <TextBlock Foreground="{DynamicResource SparkMutedBrush}" TextTrimming="CharacterEllipsis" Text="{Binding Project.ProjectPath}" ToolTip="{Binding Project.ProjectPath}" />
+          <TextBlock TextWrapping="Wrap" Text="{Binding Project.LifecycleStateText}" />
+        </StackPanel>
+      </DockPanel>
+    </Border>
+    <TabControl Grid.Row="2" Margin="10,0,10,8" AutomationProperties.Name="SparkForge destinations" SelectedIndex="{Binding SelectedDestinationIndex}">
+      <TabItem Header="Home">
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+          <StackPanel Margin="14">
+            <TextBlock Style="{DynamicResource PageTitleStyle}" Text="Start and continue safely" />
+            <TextBlock Style="{DynamicResource PageIntroStyle}" Text="Create a native package, open copied JSON, continue recent work, or inspect readiness before writing anything." />
+            <WrapPanel Margin="0,8,0,12">
+              <Button Content="Create Mod Package" Command="{Binding Project.CreatePackageCommand}" />
+              <Button Content="Open JSON" Command="{Binding Project.OpenCommand}" />
+              <Button Content="Refresh Readiness" Command="{Binding RefreshReadinessCommand}" />
+            </WrapPanel>
+            <GroupBox Header="First-time setup (recommended)">
+              <DockPanel Margin="8">
+                <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center">
+                  <Button Content="Detect optional tools" Command="{Binding QuickBuild.DetectAllPathsCommand}" />
+                  <Button CommandParameter="6" Content="Review setup and paths" Command="{Binding NavigateCommand}" />
+                </WrapPanel>
+                <StackPanel>
+                  <TextBlock FontWeight="SemiBold" Text="Find portraits and optional DP editing automatically" />
+                  <TextBlock Foreground="{DynamicResource SparkMutedBrush}" Text="Detection is read-only. SparkForge works without these tools, but configuring Character Renderer or CSS images enables portraits and configuring DP Editor enables its optional character workflow." TextWrapping="Wrap" />
+                </StackPanel>
+              </DockPanel>
+            </GroupBox>
+            <GroupBox Margin="0,12,0,0" Header="Quick start tasks">
+              <WrapPanel Margin="8">
+                <Button CommandParameter="1" Content="Choose a Character" Command="{Binding NavigateCommand}" />
+                <Button CommandParameter="2" Content="Open Quick Build" Command="{Binding NavigateCommand}" />
+                <Button CommandParameter="4" Content="Run Diagnostics" Command="{Binding NavigateCommand}" />
+                <Button CommandParameter="5" Content="Browse Resources" Command="{Binding NavigateCommand}" />
+                <Button CommandParameter="6" Content="Check Setup" Command="{Binding NavigateCommand}" />
+              </WrapPanel>
+            </GroupBox>
+            <Grid Margin="0,12,0,0">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="12" />
+                <ColumnDefinition Width="*" />
+              </Grid.ColumnDefinitions>
+              <GroupBox Header="Recent projects">
+                <ListBox ItemsSource="{Binding Project.RecentProjects}" SelectedItem="{Binding Project.SelectedRecentProject}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                      <StackPanel Margin="4">
+                        <TextBlock FontWeight="SemiBold" Text="{Binding DisplayName}" />
+                        <TextBlock Foreground="{DynamicResource SparkMutedBrush}" TextTrimming="CharacterEllipsis" Text="{Binding Path}" />
+                      </StackPanel>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ListBox>
+              </GroupBox>
+              <GroupBox Grid.Column="2" Header="Readiness summary">
+                <ItemsControl ItemsSource="{Binding Readiness}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                      <TextBlock Margin="6,3" TextWrapping="Wrap" Text="{Binding Message}" />
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </GroupBox>
+            </Grid>
+          </StackPanel>
+        </ScrollViewer>
+      </TabItem>
+      <TabItem Header="Characters">
+        <Grid Margin="12">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="330" MinWidth="240" />
+            <ColumnDefinition Width="8" />
+            <ColumnDefinition Width="*" />
+          </Grid.ColumnDefinitions>
+          <DockPanel>
+            <StackPanel DockPanel.Dock="Top">
+              <TextBlock Style="{DynamicResource PageTitleStyle}" Text="Character catalog" />
+              <TextBox Margin="0,8,0,4" AutomationProperties.Name="Search characters by name or exact ID" Text="{Binding CharacterSearchText, UpdateSourceTrigger=PropertyChanged}" />
+              <Button Content="Refresh configured sources" Command="{Binding RefreshCatalogCommand}" />
+              <Expander Margin="0,4" Header="Manual / custom ID">
+                <StackPanel>
+                  <TextBox ToolTip="Exact manual character ID" Text="{Binding ManualCharacterId}" />
+                  <TextBox ToolTip="Optional display name" Text="{Binding ManualCharacterName}" />
+                  <WrapPanel>
+                    <Button Content="Add to catalog" Command="{Binding AddManualCharacterCommand}" />
+                    <Button Content="Export custom catalog" Command="{Binding ExportCustomCatalogCommand}" />
+                  </WrapPanel>
+                </StackPanel>
+              </Expander>
+            </StackPanel>
+            <ListBox ItemsSource="{Binding Characters}" SelectedItem="{Binding SelectedCharacter}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <StackPanel Margin="6,4">
+                    <TextBlock FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Text="{Binding Name}" />
+                    <TextBlock Foreground="{DynamicResource SparkMutedBrush}" TextTrimming="CharacterEllipsis" Text="{Binding Form}" />
+                    <TextBlock Margin="0,2,0,0" FontFamily="Consolas" FontSize="11" TextTrimming="CharacterEllipsis" Text="{Binding Id}" />
+                  </StackPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ListBox>
+          </DockPanel>
+          <GridSplitter Grid.Column="1" HorizontalAlignment="Stretch" Background="{DynamicResource SparkBorderBrush}" />
+          <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto">
+            <StackPanel Margin="8,0,0,0">
+              <TextBlock FontSize="21" FontWeight="SemiBold" Text="{Binding SelectedCharacter.Name, TargetNullValue=Select a character}" />
+              <TextBlock FontFamily="Consolas" FontSize="15" Text="{Binding SelectedCharacter.Id}" />
+              <Border Margin="0,10" Padding="10" Style="{DynamicResource CardBorderStyle}">
+                <Grid>
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="160" />
+                    <ColumnDefinition Width="*" />
+                  </Grid.ColumnDefinitions>
+                  <Border Width="144" Height="144" Background="{DynamicResource SparkSubtleBrush}">
+                    <Image Stretch="Uniform" Source="{Binding PortraitPath}" />
+                  </Border>
+                  <StackPanel Grid.Column="1" Margin="12,0,0,0">
+                    <Border HorizontalAlignment="Left" Padding="8,3" Background="{DynamicResource SparkSubtleBrush}" CornerRadius="10">
+                      <TextBlock FontSize="11" Foreground="{DynamicResource SparkMutedBrush}" Text="{Binding PortraitBadge}" />
+                    </Border>
+                    <WrapPanel Margin="0,8,0,0">
+                      <FrameworkElement.Resources>
+                        <ResourceDictionary>
+                          <Style x:Key="{x:Type Button}" TargetType="{x:Type Button}" BasedOn="{StaticResource {x:Type Button}}">
+                            <Setter Property="Background" Value="{DynamicResource SparkControlBrush}" />
+                            <Setter Property="Foreground" Value="{DynamicResource SparkTextBrush}" />
+                            <Setter Property="BorderBrush" Value="{DynamicResource SparkAccentBrush}" />
+                          </Style>
+                        </ResourceDictionary>
+                      </FrameworkElement.Resources>
+                      <Button CommandParameter="Create / Clone" Content="Clone" Command="{Binding UseSelectedCharacterCommand}" />
+                      <Button CommandParameter="Rename / Identity" Content="Rename" Command="{Binding UseSelectedCharacterCommand}" />
+                      <Button CommandParameter="Customize" Content="Customize" Command="{Binding UseSelectedCharacterCommand}" />
+                      <Button CommandParameter="Aura / Visuals" Content="Aura" Command="{Binding UseSelectedCharacterCommand}" />
+                      <Button CommandParameter="Transformation" Content="Transform" Command="{Binding UseSelectedCharacterCommand}" />
+                      <Button CommandParameter="Transformation Chain" Content="Add to Chain" Command="{Binding UseSelectedCharacterCommand}" />
+                      <Button CommandParameter="Reciprocal Fusion" Content="Fusion" Command="{Binding UseSelectedCharacterCommand}" />
+                      <Button CommandParameter="Additional Blast" Content="Additional Blast" Command="{Binding UseSelectedCharacterCommand}" />
+                      <Button CommandParameter="Personalize Attack" Content="Personalize" Command="{Binding UseSelectedCharacterCommand}" />
+                      <Button CommandParameter="Costume / UI" Content="Costume / UI" Command="{Binding UseSelectedCharacterCommand}" />
+                      <Button CommandParameter="Audio" Content="Audio" Command="{Binding UseSelectedCharacterCommand}" />
+                    </WrapPanel>
+                  </StackPanel>
+                </Grid>
+              </Border>
+              <GroupBox Header="DP Editor front end (optional Mastaklo config)">
+                <StackPanel Margin="8">
+                  <WrapPanel>
+                    <TextBlock Margin="0,8,8,0" Text="DP (1-10)" />
+                    <TextBox Width="80" Text="{Binding DpValue, UpdateSourceTrigger=PropertyChanged}" />
+                    <Button Content="Preview" Command="{Binding PreviewDpCommand}" />
+                    <Button Content="Apply verified write" Command="{Binding ApplyDpCommand}" />
+                  </WrapPanel>
+                  <CheckBox Margin="4" Content="I confirm this is the intended live DP config write" IsChecked="{Binding ConfirmLiveWrite}" />
+                  <TextBlock TextWrapping="Wrap" Text="{Binding DpStatus}" />
+                </StackPanel>
+              </GroupBox>
+              <GroupBox Margin="0,10,0,0" Header="Associated parsed JSON references">
+                <ListView MaxHeight="220" ItemsSource="{Binding AssociatedReferences}">
+                  <ListView.View>
+                    <GridView>
+                      <GridViewColumn Header="Role" Width="110" DisplayMemberBinding="{Binding Role}" />
+                      <GridViewColumn Header="Action" Width="150" DisplayMemberBinding="{Binding ActionName}" />
+                      <GridViewColumn Header="Entry" Width="230" DisplayMemberBinding="{Binding EntryName}" />
+                      <GridViewColumn Header="Bucket" Width="100" DisplayMemberBinding="{Binding SourceBucket}" />
+                    </GridView>
+                  </ListView.View>
+                </ListView>
+              </GroupBox>
+            </StackPanel>
+          </ScrollViewer>
+        </Grid>
+      </TabItem>
+      <TabItem Header="Quick Build">
+        <views:QuickBuildWorkspace DataContext="{Binding QuickBuild}" />
+      </TabItem>
+      <TabItem Header="Files &amp; Package">
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+          <StackPanel Margin="12">
+            <TextBlock Style="{DynamicResource PageTitleStyle}" Text="Files &amp; Package" />
+            <TextBlock Style="{DynamicResource PageIntroStyle}" Text="Open or inspect an existing JSON, manage the current package, save verified copies, recover backups, inspect mirrors, and prepare uploads. Quick Build does not require this area." />
+            <WrapPanel Margin="0,6">
+              <Button Content="Open JSON" Command="{Binding Project.OpenCommand}" />
+              <Button Content="Save" Command="{Binding Project.SaveCommand}" />
+              <Button Content="Save As" Command="{Binding Project.SaveAsCommand}" />
+              <Button Content="Reload" Command="{Binding Project.ReloadCommand}" />
+              <Button Content="Check Disk" Command="{Binding Project.CheckExternalChangeCommand}" />
+              <Button Content="Open Folder" Command="{Binding Project.OpenContainingFolderCommand}" />
+            </WrapPanel>
+            <Grid Height="330">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="330" />
+                <ColumnDefinition Width="8" />
+                <ColumnDefinition Width="*" />
+              </Grid.ColumnDefinitions>
+              <TreeView Name="DocumentTreeControl" AutomationProperties.Name="ZeroSpark groups and entries" ItemsSource="{Binding Project.DocumentTree}" SelectedItemChanged="DocumentTreeSelectedItemChanged">
+                <ItemsControl.ItemTemplate>
+                  <HierarchicalDataTemplate ItemsSource="{Binding Children}">
+                    <TextBlock Text="{Binding DisplayName}" />
+                  </HierarchicalDataTemplate>
+                </ItemsControl.ItemTemplate>
+              </TreeView>
+              <GridSplitter Grid.Column="1" HorizontalAlignment="Stretch" Background="{DynamicResource SparkBorderBrush}" />
+              <Grid Column="2">
+                <Grid.RowDefinitions>
+                  <RowDefinition Height="*" />
+                  <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <TextBox AcceptsReturn="True" AcceptsTab="True" FontFamily="Consolas" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" IsEnabled="{Binding Project.HasProject}" Text="{Binding Project.EditorText, UpdateSourceTrigger=PropertyChanged}" />
+                <WrapPanel Grid.Row="1">
+                  <Button Content="Apply to memory" Command="{Binding Project.ApplyEditorCommand}" />
+                  <Button Content="Revert editor" Command="{Binding Project.RevertEditorCommand}" />
+                  <TextBlock Margin="10" Foreground="{DynamicResource SparkDangerBrush}" Text="{Binding Project.EditorValidationMessage}" />
+                </WrapPanel>
+              </Grid>
+            </Grid>
+            <GroupBox Margin="0,12,0,0" Header="Prepare Upload (source package remains unchanged)">
+              <StackPanel Margin="8">
+                <DockPanel>
+                  <Button DockPanel.Dock="Right" Content="Preview" Command="{Binding PreviewUploadCommand}" />
+                  <Button DockPanel.Dock="Right" Content="Create clean folder" Command="{Binding PrepareUploadCommand}" />
+                  <TextBox ToolTip="Empty destination outside the current package" Text="{Binding UploadDestination}" />
+                </DockPanel>
+                <TextBlock Margin="0,4" TextWrapping="Wrap" Text="{Binding UploadStatus}" />
+                <ListView MaxHeight="190" ItemsSource="{Binding UploadFiles}">
+                  <ListView.View>
+                    <GridView>
+                      <GridViewColumn Header="Include" Width="65" DisplayMemberBinding="{Binding Included}" />
+                      <GridViewColumn Header="Relative file" Width="300" DisplayMemberBinding="{Binding RelativePath}" />
+                      <GridViewColumn Header="Reason" Width="500" DisplayMemberBinding="{Binding Reason}" />
+                    </GridView>
+                  </ListView.View>
+                </ListView>
+              </StackPanel>
+            </GroupBox>
+            <GroupBox Margin="0,12,0,0" Header="Named snapshots and restore">
+              <StackPanel Margin="8">
+                <WrapPanel>
+                  <TextBox Width="220" ToolTip="Snapshot name" Text="{Binding SnapshotName}" />
+                  <Button Content="Capture package snapshot" Command="{Binding CaptureSnapshotCommand}" />
+                  <Button Content="Refresh" Command="{Binding RefreshSnapshotsCommand}" />
+                </WrapPanel>
+                <ListBox Height="120" ItemsSource="{Binding Snapshots}" SelectedItem="{Binding SelectedSnapshot}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                      <StackPanel Margin="4">
+                        <TextBlock FontWeight="SemiBold" Text="{Binding Name}" />
+                        <TextBlock Foreground="{DynamicResource SparkMutedBrush}" Text="{Binding CreatedUtc}" />
+                      </StackPanel>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ListBox>
+                <DockPanel>
+                  <Button DockPanel.Dock="Right" Content="Restore verified copy" Command="{Binding RestoreSnapshotCommand}" />
+                  <TextBox ToolTip="Restore destination; overwrite requires the explicit confirmation checkbox" Text="{Binding SnapshotRestoreDestination}" />
+                </DockPanel>
+                <CheckBox Content="I confirm overwrite of existing restore-destination files; backups will be created" IsChecked="{Binding ConfirmLiveWrite}" />
+                <TextBlock TextWrapping="Wrap" Text="{Binding SnapshotStatus}" />
+              </StackPanel>
+            </GroupBox>
+            <GroupBox Margin="0,12,0,0" Header="Directional mirror preview and sync">
+              <StackPanel Margin="8">
+                <TextBlock Text="Source JSON" />
+                <TextBox Text="{Binding MirrorSourcePath}" />
+                <TextBlock Text="Destination JSON" />
+                <TextBox Text="{Binding MirrorDestinationPath}" />
+                <WrapPanel>
+                  <Button Content="Classify and preview" Command="{Binding PreviewMirrorCommand}" />
+                  <Button Content="Sync with backup and verification" Command="{Binding SyncMirrorCommand}" />
+                </WrapPanel>
+                <CheckBox Content="I confirm the intended live destination write" IsChecked="{Binding ConfirmLiveWrite}" />
+                <TextBlock TextWrapping="Wrap" Text="{Binding MirrorStatus}" />
+              </StackPanel>
+            </GroupBox>
+          </StackPanel>
+        </ScrollViewer>
+      </TabItem>
+      <TabItem Header="Diagnostics">
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+          <StackPanel Margin="12">
+            <DockPanel>
+              <TextBlock Style="{DynamicResource PageTitleStyle}" Text="Diagnostics and Check / Fix" />
+              <WrapPanel DockPanel.Dock="Right">
+                <Button Content="Scan configured JSON" Command="{Binding RefreshIndexCommand}" />
+                <Button Content="Cancel scan" Command="{Binding CancelScanCommand}" />
+                <Button Content="Refresh readiness" Command="{Binding RefreshReadinessCommand}" />
+                <Button Content="Scan icons" Command="{Binding ScanIconsCommand}" />
+              </WrapPanel>
+            </DockPanel>
+            <Grid Margin="0,6,0,0">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="240" />
+                <ColumnDefinition Width="*" />
+              </Grid.ColumnDefinitions>
+              <ProgressBar Height="8" Minimum="0" Maximum="100" Value="{Binding ScanProgress, Mode=OneWay}" />
+              <TextBlock Grid.Column="1" Margin="10,0,0,0" TextWrapping="Wrap" Text="{Binding ScanStatus}" />
+            </Grid>
+            <WrapPanel Margin="0,6,0,0">
+              <TextBox Width="520" ToolTip="Explicit private diagnostic-report destination; the report can contain local paths" Text="{Binding DiagnosticReportPath}" />
+              <Button Content="Export diagnostic report" Command="{Binding ExportDiagnosticsCommand}" />
+            </WrapPanel>
+            <TabControl Margin="0,10,0,0">
+              <TabItem Header="Conflicts">
+                <ListView ItemsSource="{Binding Conflicts}">
+                  <ListView.View>
+                    <GridView>
+                      <GridViewColumn Header="Severity" Width="80" DisplayMemberBinding="{Binding Severity}" />
+                      <GridViewColumn Header="Finding" Width="600" DisplayMemberBinding="{Binding Message}" />
+                      <GridViewColumn Header="Entry" Width="240" DisplayMemberBinding="{Binding EntryName}" />
+                    </GridView>
+                  </ListView.View>
+                </ListView>
+              </TabItem>
+              <TabItem Header="Duplicates">
+                <StackPanel>
+                  <WrapPanel>
+                    <Button Content="Preview exact active-file removal" Command="{Binding PreviewDuplicateRemovalCommand}" />
+                    <Button Content="Apply preview to memory" Command="{Binding ApplyMaintenanceCommand}" />
+                  </WrapPanel>
+                  <TextBlock Margin="6" TextWrapping="Wrap" Text="{Binding MaintenanceStatus}" />
+                  <ListBox ItemsSource="{Binding Duplicates}" SelectedItem="{Binding SelectedDuplicate}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate>
+                        <StackPanel Margin="6">
+                          <TextBlock FontWeight="SemiBold" Text="{Binding Confidence}" />
+                          <TextBlock TextWrapping="Wrap" Text="{Binding Reason}" />
+                        </StackPanel>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ListBox>
+                </StackPanel>
+              </TabItem>
+              <TabItem Header="Transform Map">
+                <ListView ItemsSource="{Binding TransformMap}">
+                  <ListView.View>
+                    <GridView>
+                      <GridViewColumn Header="Target" Width="150" DisplayMemberBinding="{Binding TargetCharacterId}" />
+                      <GridViewColumn Header="Result" Width="150" DisplayMemberBinding="{Binding ResultingCharacterId}" />
+                      <GridViewColumn Header="Support" Width="150" DisplayMemberBinding="{Binding SupportCharacterId}" />
+                      <GridViewColumn Header="Panel" Width="70" DisplayMemberBinding="{Binding Panel}" />
+                      <GridViewColumn Header="Slot" Width="70" DisplayMemberBinding="{Binding Slot}" />
+                      <GridViewColumn Header="Blast" Width="70" DisplayMemberBinding="{Binding BlastCost}" />
+                      <GridViewColumn Header="HP" Width="90" DisplayMemberBinding="{Binding HpRecovery}" />
+                      <GridViewColumn Header="Class" Width="190" DisplayMemberBinding="{Binding Classification}" />
+                      <GridViewColumn Header="Entry" Width="270" DisplayMemberBinding="{Binding EntryName}" />
+                    </GridView>
+                  </ListView.View>
+                </ListView>
+              </TabItem>
+              <TabItem Header="Readiness">
+                <StackPanel>
+                  <WrapPanel>
+                    <TextBox Width="150" ToolTip="Old exact character ID" Text="{Binding RetargetOldId}" />
+                    <TextBox Width="150" ToolTip="New exact character ID" Text="{Binding RetargetNewId}" />
+                    <Button Content="Preview scoped retarget" Command="{Binding PreviewRetargetCommand}" />
+                    <Button Content="Preview asset-path clean" Command="{Binding PreviewAssetCleanCommand}" />
+                    <Button Content="Apply preview to memory" Command="{Binding ApplyMaintenanceCommand}" />
+                  </WrapPanel>
+                  <TextBlock Margin="6" TextWrapping="Wrap" Text="{Binding MaintenanceStatus}" />
+                  <ListBox ItemsSource="{Binding Readiness}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate>
+                        <StackPanel Margin="6">
+                          <TextBlock FontWeight="SemiBold" Text="{Binding Code}" />
+                          <TextBlock TextWrapping="Wrap" Text="{Binding Message}" />
+                          <TextBlock Foreground="{DynamicResource SparkMutedBrush}" TextWrapping="Wrap" Text="{Binding SuggestedAction}" />
+                        </StackPanel>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ListBox>
+                </StackPanel>
+              </TabItem>
+              <TabItem Header="Icon / PNG Manager">
+                <StackPanel>
+                  <TextBlock Margin="8" Text="Scan and preview are safe. Copying to live folders requires explicit confirmation; in-game raw-PNG consumption is not guaranteed." TextWrapping="Wrap" />
+                  <WrapPanel>
+                    <TextBox Width="420" ToolTip="Custom or configured destination folder" Text="{Binding IconDestinationFolder}" />
+                    <CheckBox Margin="8" Content="Live destination" IsChecked="{Binding IconDestinationIsLive}" />
+                    <Button Content="Preview selected copy" Command="{Binding PreviewIconCopyCommand}" />
+                    <Button Content="Copy with backup" Command="{Binding ExecuteIconCopyCommand}" />
+                  </WrapPanel>
+                  <CheckBox Margin="8" Content="I confirm the intended live icon write" IsChecked="{Binding ConfirmLiveWrite}" />
+                  <TextBlock Margin="8" TextWrapping="Wrap" Text="{Binding IconStatus}" />
+                  <ListView ItemsSource="{Binding Icons}" SelectedItem="{Binding SelectedIcon}">
+                    <ListView.View>
+                      <GridView>
+                        <GridViewColumn Header="ID" Width="160" DisplayMemberBinding="{Binding CharacterId}" />
+                        <GridViewColumn Header="Type" Width="130" DisplayMemberBinding="{Binding IconType}" />
+                        <GridViewColumn Header="Source" Width="170" DisplayMemberBinding="{Binding Source}" />
+                        <GridViewColumn Header="Path" Width="600" DisplayMemberBinding="{Binding Path}" />
+                      </GridView>
+                    </ListView.View>
+                  </ListView>
+                </StackPanel>
+              </TabItem>
+            </TabControl>
+          </StackPanel>
+        </ScrollViewer>
+      </TabItem>
+      <TabItem Header="Resources">
+        <TabControl Margin="12" AutomationProperties.Name="Resource library sections">
+          <TabItem Header="Templates &amp; JSON examples">
+            <Grid Margin="10">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="360" MinWidth="280" />
+                <ColumnDefinition Width="10" />
+                <ColumnDefinition Width="*" />
+              </Grid.ColumnDefinitions>
+              <DockPanel>
+                <StackPanel DockPanel.Dock="Top">
+                  <TextBlock Style="{DynamicResource PageTitleStyle}" Text="Template Library" />
+                  <TextBlock Style="{DynamicResource PageIntroStyle}" Text="Choose a native starter, inspect its blank fields, then begin the matching workflow or insert it into an open document." TextWrapping="Wrap" />
+                  <Button Content="Refresh template library" Command="{Binding RefreshTemplatesCommand}" />
+                </StackPanel>
+                <ListBox Margin="0,8,0,0" AutomationProperties.Name="Available JSON templates" ItemsSource="{Binding LibraryTemplates}" SelectedItem="{Binding SelectedLibraryTemplate}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                      <StackPanel Margin="6">
+                        <TextBlock FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding DisplayName}" />
+                        <TextBlock Foreground="{DynamicResource SparkMutedBrush}" TextWrapping="Wrap" Text="{Binding Description}" />
+                      </StackPanel>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ListBox>
+              </DockPanel>
+              <GridSplitter Grid.Column="1" HorizontalAlignment="Stretch" Background="{DynamicResource SparkBorderBrush}" />
+              <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto">
+                <StackPanel Margin="12,0,4,0">
+                  <TextBlock FontSize="22" FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding SelectedLibraryTemplate.DisplayName}" />
+                  <TextBlock Margin="0,3,0,8" Foreground="{DynamicResource SparkMutedBrush}" TextWrapping="Wrap" Text="{Binding SelectedLibraryTemplate.Description}" />
+                  <TextBlock FontWeight="SemiBold" Text="Included action families" />
+                  <TextBlock Margin="0,2,0,10" TextWrapping="Wrap" Text="{Binding TemplateActionsText}" />
+                  <TextBlock FontWeight="SemiBold" Text="Fields-only JSON example" />
+                  <TextBlock Margin="0,2,0,6" Foreground="{DynamicResource SparkMutedBrush}" Text="This preview contains field names and null placeholders only. It never carries character IDs or edited project data." TextWrapping="Wrap" />
+                  <TextBox MinHeight="250" IsReadOnly="True" AcceptsReturn="True" AcceptsTab="True" FontFamily="Consolas" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" Text="{Binding TemplateFieldPreview, Mode=OneWay}" />
+                  <WrapPanel Margin="0,8,0,0">
+                    <Button Content="Start in Quick Build" Command="{Binding OpenTemplateInQuickBuildCommand}" />
+                    <Button Content="Insert into open JSON" Command="{Binding InsertTemplateCommand}" />
+                    <Button Content="Create package" Command="{Binding Project.CreatePackageCommand}" />
+                    <Button Content="Export template" Command="{Binding ExportTemplateCommand}" />
+                  </WrapPanel>
+                  <TextBlock Margin="0,4" Foreground="{DynamicResource SparkMutedBrush}" TextWrapping="Wrap" Text="{Binding TemplateInsertAvailability}" />
+                  <GroupBox Margin="0,12,0,0" Header="Personal templates">
+                    <StackPanel Margin="8">
+                      <TextBox ToolTip="Personal template name" Text="{Binding TemplateName}" />
+                      <WrapPanel>
+                        <Button Content="Save open document as template" Command="{Binding SaveUserTemplateCommand}" />
+                        <Button Content="Duplicate selected personal template" Command="{Binding DuplicateTemplateCommand}" />
+                        <Button Content="Delete selected personal template" Command="{Binding DeleteTemplateCommand}" />
+                      </WrapPanel>
+                      <TextBox ToolTip="Optional import source or export destination JSON path; leave blank to browse" Text="{Binding TemplateExchangePath}" />
+                      <WrapPanel>
+                        <Button Content="Import template" Command="{Binding ImportTemplateCommand}" />
+                        <Button Content="Export template" Command="{Binding ExportTemplateCommand}" />
+                      </WrapPanel>
+                    </StackPanel>
+                  </GroupBox>
+                  <TextBlock Margin="0,8" TextWrapping="Wrap" Text="{Binding TemplateStatus}" />
+                </StackPanel>
+              </ScrollViewer>
+            </Grid>
+          </TabItem>
+          <TabItem Header="Guides &amp; FAQ">
+            <Grid Margin="10">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="310" MinWidth="220" />
+                <ColumnDefinition Width="10" />
+                <ColumnDefinition Width="*" />
+              </Grid.ColumnDefinitions>
+              <DockPanel>
+                <StackPanel DockPanel.Dock="Top">
+                  <TextBlock Style="{DynamicResource PageTitleStyle}" Text="Guides, tutorials, FAQ, and credits" />
+                  <TextBox Margin="0,6,0,8" ToolTip="Search offline help" Text="{Binding ResourceSearchText, UpdateSourceTrigger=PropertyChanged}" />
+                </StackPanel>
+                <TreeView AutomationProperties.Name="Offline help topics" ItemsSource="{Binding FilteredResourceGroups}" SelectedItemChanged="ResourceTreeSelectedItemChanged">
+                  <FrameworkElement.Resources>
+                    <ResourceDictionary>
+                      <HierarchicalDataTemplate x:Key="{DataTemplateKey {x:Type viewModels:ResourceCategory}}" DataType="{x:Type viewModels:ResourceCategory}" ItemsSource="{Binding Articles}">
+                        <TextBlock FontWeight="SemiBold" Text="{Binding Name}" />
+                      </HierarchicalDataTemplate>
+                      <DataTemplate x:Key="{DataTemplateKey {x:Type viewModels:ResourceArticle}}" DataType="{x:Type viewModels:ResourceArticle}">
+                        <TextBlock TextWrapping="Wrap" Text="{Binding Title}" />
+                      </DataTemplate>
+                    </ResourceDictionary>
+                  </FrameworkElement.Resources>
+                </TreeView>
+              </DockPanel>
+              <GridSplitter Grid.Column="1" HorizontalAlignment="Stretch" Background="{DynamicResource SparkBorderBrush}" />
+              <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto">
+                <StackPanel Margin="12,0,4,0">
+                  <TextBlock Foreground="{DynamicResource SparkAccentBrush}" Text="{Binding SelectedResourceArticle.Category}" />
+                  <TextBlock FontSize="24" FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding SelectedResourceArticle.Title}" />
+                  <TextBlock Margin="0,10,0,0" FontSize="15" TextWrapping="Wrap" Text="{Binding SelectedResourceArticle.Body}" />
+                </StackPanel>
+              </ScrollViewer>
+            </Grid>
+          </TabItem>
+          <TabItem Header="Donor Library">
+            <Grid Margin="10">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="1.05*" MinWidth="330" />
+                <ColumnDefinition Width="10" />
+                <ColumnDefinition Width="0.95*" MinWidth="330" />
+              </Grid.ColumnDefinitions>
+              <DockPanel>
+                <StackPanel DockPanel.Dock="Top">
+                  <TextBlock Style="{DynamicResource PageTitleStyle}" Text="Donor Library" />
+                  <TextBlock Style="{DynamicResource PageIntroStyle}" Text="Built-in donor IDs are curated starting points, not runtime certification. Review prerequisites and test the exported result in game." TextWrapping="Wrap" />
+                  <TextBox ToolTip="Search names, IDs, type, provenance, or confidence" Text="{Binding DonorSearchText, UpdateSourceTrigger=PropertyChanged}" />
+                </StackPanel>
+                <ListBox Margin="0,8,0,0" ItemsSource="{Binding Donors}" SelectedItem="{Binding SelectedDonor}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                      <StackPanel Margin="6">
+                        <TextBlock FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding Name}" />
+                        <TextBlock FontFamily="Consolas">
+                          <Run Text="{Binding Part1CharacterId}" />
+                          <Run Text="  +  " />
+                          <Run Text="{Binding Part2CharacterId}" />
+                        </TextBlock>
+                        <TextBlock Foreground="{DynamicResource SparkMutedBrush}" TextWrapping="Wrap" Text="{Binding Confidence}" />
+                        <TextBlock Foreground="{DynamicResource SparkWarningBrush}" TextWrapping="Wrap" Text="{Binding Notes}" />
+                      </StackPanel>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ListBox>
+              </DockPanel>
+              <GridSplitter Grid.Column="1" HorizontalAlignment="Stretch" Background="{DynamicResource SparkBorderBrush}" />
+              <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto">
+                <StackPanel Margin="12,0,4,0">
+                  <TextBlock FontSize="22" FontWeight="SemiBold" Text="Selected donor and personal presets" />
+                  <WrapPanel Margin="0,6,0,10">
+                    <Button Content="Use in Transformation" Command="{Binding UseSelectedDonorCommand}" />
+                    <Button Content="New personal preset" Command="{Binding NewDonorCommand}" />
+                    <Button Content="Duplicate" Command="{Binding DuplicateDonorCommand}" />
+                    <Button Content="Delete personal preset" Command="{Binding DeleteDonorCommand}" />
+                  </WrapPanel>
+                  <TextBlock FontWeight="SemiBold" Text="Name" />
+                  <TextBox Text="{Binding DonorEditorName}" />
+                  <UniformGrid Columns="2">
+                    <StackPanel>
+                      <TextBlock FontWeight="SemiBold" Text="Type" />
+                      <TextBox Text="{Binding DonorEditorType}" />
+                    </StackPanel>
+                    <StackPanel>
+                      <TextBlock FontWeight="SemiBold" Text="Animation" />
+                      <TextBox Text="{Binding DonorEditorAnimation}" />
+                    </StackPanel>
+                    <StackPanel>
+                      <TextBlock FontWeight="SemiBold" Text="Donor part 1 ID" />
+                      <TextBox Text="{Binding DonorEditorPart1}" />
+                    </StackPanel>
+                    <StackPanel>
+                      <TextBlock FontWeight="SemiBold" Text="Donor part 2 ID" />
+                      <TextBox Text="{Binding DonorEditorPart2}" />
+                    </StackPanel>
+                    <StackPanel>
+                      <TextBlock FontWeight="SemiBold" Text="Overwrite slot" />
+                      <TextBox Text="{Binding DonorEditorSlot}" />
+                    </StackPanel>
+                  </UniformGrid>
+                  <TextBlock FontWeight="SemiBold" Text="Prerequisites (semicolon separated)" />
+                  <TextBox Text="{Binding DonorEditorPrerequisites}" />
+                  <TextBlock FontWeight="SemiBold" Text="Notes" />
+                  <TextBox MinHeight="70" AcceptsReturn="True" Text="{Binding DonorEditorNotes}" />
+                  <CheckBox Margin="6" Content="Experimental or dependency-sensitive" IsChecked="{Binding DonorEditorExperimental}" />
+                  <Button Content="Save personal preset" Command="{Binding SaveDonorCommand}" />
+                  <GroupBox Margin="0,12,0,0" Header="Import or export personal presets">
+                    <StackPanel Margin="8">
+                      <TextBox ToolTip="Optional JSON path; leave blank to browse" Text="{Binding DonorExchangePath}" />
+                      <WrapPanel>
+                        <Button Content="Import presets" Command="{Binding ImportDonorsCommand}" />
+                        <Button Content="Export personal presets" Command="{Binding ExportDonorsCommand}" />
+                      </WrapPanel>
+                    </StackPanel>
+                  </GroupBox>
+                  <TextBlock Margin="0,8" TextWrapping="Wrap" Text="{Binding DonorStatus}" />
+                </StackPanel>
+              </ScrollViewer>
+            </Grid>
+          </TabItem>
+        </TabControl>
+      </TabItem>
+      <TabItem Header="Settings">
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+          <StackPanel Margin="12">
+            <TextBlock Style="{DynamicResource PageTitleStyle}" Text="Settings and dependency discovery" />
+            <WrapPanel Margin="0,6">
+              <Button Command="{Binding ToggleModeCommand}" Content="{Binding ModeLabel}" />
+              <Button Content="Discover Steam game" Command="{Binding DiscoverGameCommand}" />
+              <Button Content="Reset settings" Command="{Binding ResetSettingsCommand}" />
+              <Button Content="Open log folder" Command="{Binding OpenLogsCommand}" />
+              <CheckBox Margin="10" Content="Scan on startup" IsChecked="{Binding ScanOnStartup}" />
+              <CheckBox Margin="10" Content="Cache indexes" IsChecked="{Binding CacheIndexes}" />
+            </WrapPanel>
+            <GroupBox Header="Path auto-detection, Browse, and manual configuration">
+              <StackPanel Margin="8" DataContext="{Binding QuickBuild}">
+                <DockPanel Margin="0,0,0,8">
+                  <Button DockPanel.Dock="Right" Content="Detect All" Command="{Binding DetectAllPathsCommand}" />
+                  <TextBlock VerticalAlignment="Center" Text="Valid manual paths are preserved unless replacement is explicitly confirmed." TextWrapping="Wrap" />
+                </DockPanel>
+                <ItemsControl ItemsSource="{Binding PathSettings}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                      <Border Margin="0,3" Padding="8" Style="{DynamicResource CardBorderStyle}">
+                        <Grid>
+                          <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="205" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                          </Grid.ColumnDefinitions>
+                          <StackPanel>
+                            <TextBlock FontWeight="SemiBold" Text="{Binding DisplayName}" />
+                            <TextBlock Foreground="{DynamicResource SparkMutedBrush}" Text="{Binding Status}" />
+                          </StackPanel>
+                          <StackPanel Grid.Column="1">
+                            <TextBox AutomationProperties.Name="Editable manual path" Text="{Binding ManualPath, UpdateSourceTrigger=PropertyChanged}" />
+                            <TextBlock Margin="3,0" FontSize="11" Foreground="{DynamicResource SparkMutedBrush}" TextWrapping="Wrap" Text="{Binding Detail}" />
+                          </StackPanel>
+                          <WrapPanel Grid.Column="2" VerticalAlignment="Top">
+                            <Button Content="Auto-detect" Command="{Binding DataContext.DetectPathCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}" />
+                            <Button Content="Browse" Command="{Binding DataContext.BrowsePathCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}" />
+                            <Button Content="Use manual" Command="{Binding DataContext.ApplyManualPathCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}" />
+                            <Button Content="Open" Command="{Binding DataContext.OpenPathCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}" />
+                          </WrapPanel>
+                        </Grid>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </GroupBox>
+            <GroupBox Margin="0,12,0,0" Header="Donor presets">
+              <TextBlock Margin="8" Text="Built-in donor IDs are always available. Runtime compatibility is not certified; review prerequisites and test results in game. Add, import, and export optional presets on the Resources page." TextWrapping="Wrap" />
+            </GroupBox>
+            <GroupBox Margin="0,12,0,0" Header="Catalog, scans, portraits, and defaults">
+              <StackPanel Margin="8">
+                <TextBlock Text="Custom catalog JSON" />
+                <TextBox Text="{Binding CustomCatalogPath}" />
+                <TextBlock Text="Custom scan roots (semicolon separated)" />
+                <TextBox Text="{Binding CustomScanRootsText}" />
+                <TextBlock Text="Custom portrait folders (semicolon separated)" />
+                <TextBox Text="{Binding CustomPortraitFoldersText}" />
+                <TextBlock Text="Portrait priority (comma separated source names)" />
+                <TextBox Text="{Binding PortraitPriorityText}" />
+                <WrapPanel>
+                  <TextBlock Margin="4,10" Text="PNG icon type" />
+                  <ComboBox Width="180" ItemsSource="{Binding PngIconTypes}" SelectedItem="{Binding SelectedPngIconType}" />
+                  <TextBlock Margin="14,10,4,0" Text="Theme" />
+                  <ComboBox Width="150" ItemsSource="{Binding ThemeChoices}" SelectedItem="{Binding Theme}" />
+                  <CheckBox Margin="14,8" Content="Portable mode (applies on restart)" IsChecked="{Binding PortableMode}" />
+                </WrapPanel>
+                <WrapPanel>
+                  <TextBlock Margin="4,10" Text="Default transformation panel" />
+                  <TextBox Width="80" Text="{Binding TransformationPanelDefault}" />
+                  <TextBlock Margin="14,10,4,0" Text="Default fusion panel" />
+                  <TextBox Width="80" Text="{Binding FusionPanelDefault}" />
+                </WrapPanel>
+                <UniformGrid Columns="4">
+                  <TextBlock Margin="4,10" Text="Transform HP" />
+                  <TextBox Text="{Binding TransformationHpDefault}" />
+                  <TextBlock Margin="4,10" Text="Fusion HP" />
+                  <TextBox Text="{Binding FusionHpDefault}" />
+                  <TextBlock Margin="4,10" Text="Transform blast" />
+                  <TextBox Text="{Binding TransformationBlastDefault}" />
+                  <TextBlock Margin="4,10" Text="Fusion blast" />
+                  <TextBox Text="{Binding FusionBlastDefault}" />
+                </UniformGrid>
+                <UniformGrid Columns="4">
+                  <TextBlock Margin="4,10" Text="Up donor 1" />
+                  <TextBox Text="{Binding UpwardDonorPart1Default}" />
+                  <TextBlock Margin="4,10" Text="Up donor 2" />
+                  <TextBox Text="{Binding UpwardDonorPart2Default}" />
+                  <TextBlock Margin="4,10" Text="Revert donor 1" />
+                  <TextBox Text="{Binding RevertDonorPart1Default}" />
+                  <TextBlock Margin="4,10" Text="Revert donor 2" />
+                  <TextBox Text="{Binding RevertDonorPart2Default}" />
+                  <TextBlock Margin="4,10" Text="Fusion donor 1" />
+                  <TextBox Text="{Binding FusionDonorPart1Default}" />
+                  <TextBlock Margin="4,10" Text="Fusion donor 2" />
+                  <TextBox Text="{Binding FusionDonorPart2Default}" />
+                </UniformGrid>
+              </StackPanel>
+            </GroupBox>
+            <GroupBox Margin="0,12,0,0" Header="Dependency report">
+              <ListView MaxHeight="300" ItemsSource="{Binding Dependencies}">
+                <ListView.View>
+                  <GridView>
+                    <GridViewColumn Header="Dependency" Width="220" DisplayMemberBinding="{Binding Name}" />
+                    <GridViewColumn Header="State" Width="90" DisplayMemberBinding="{Binding State}" />
+                    <GridViewColumn Header="Optional" Width="70" DisplayMemberBinding="{Binding Optional}" />
+                    <GridViewColumn Header="Live" Width="60" DisplayMemberBinding="{Binding IsLivePath}" />
+                    <GridViewColumn Header="Detail" Width="520" DisplayMemberBinding="{Binding Detail}" />
+                  </GridView>
+                </ListView.View>
+              </ListView>
+            </GroupBox>
+            <GroupBox Margin="0,12,0,0" Header="Settings exchange">
+              <StackPanel Margin="8">
+                <TextBox ToolTip="Import source or export destination settings JSON" Text="{Binding SettingsExchangePath}" />
+                <WrapPanel>
+                  <Button Content="Import and validate" Command="{Binding ImportSettingsCommand}" />
+                  <Button Content="Export atomically" Command="{Binding ExportSettingsCommand}" />
+                </WrapPanel>
+              </StackPanel>
+            </GroupBox>
+            <TextBlock Margin="0,10" TextWrapping="Wrap" Text="{Binding LogDirectory, StringFormat=Structured logs: {0}}" />
+          </StackPanel>
+        </ScrollViewer>
+      </TabItem>
+    </TabControl>
+    <Border Grid.Row="3" Padding="10,7" Background="{DynamicResource SparkSubtleBrush}">
+      <TextBlock TextWrapping="Wrap" Text="{Binding StatusMessage}" />
+    </Border>
+  </Grid>
+</Window>

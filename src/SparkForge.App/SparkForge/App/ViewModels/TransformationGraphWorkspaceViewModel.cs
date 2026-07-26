@@ -1,0 +1,943 @@
+using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.ComponentModel;
+using System.IO;
+using System.Linq;
+using System.Runtime.CompilerServices;
+using System.Text.Json.Nodes;
+using System.Windows.Input;
+using SparkForge.App.Commands;
+using SparkForge.App.Services;
+using SparkForge.Core.Contracts;
+using SparkForge.Core.Json;
+
+namespace SparkForge.App.ViewModels;
+
+public sealed class TransformationGraphWorkspaceViewModel : INotifyPropertyChanged
+{
+    private sealed record GraphUndoState(TransformationGraphDocument Graph, string? SelectedNodeId, string? SelectedEdgeId, string? ConnectionSourceId, string? ConnectionResultId, string? RevertTargetNodeId, string Description);
+
+    private readonly ITransformationGraphService service;
+
+    private readonly IJsonDocumentService documents;
+
+    private readonly IProjectDialogService dialogs;
+
+    private readonly Func<CharacterRecord?> pickCharacter;
+
+    private readonly Func<IReadOnlyList<CharacterRecord>> catalogProvider;
+
+    private TransformationGraphDocument graph;
+
+    private TransformationGraphNode? selectedNode;
+
+    private TransformationGraphEdge? selectedEdge;
+
+    private TransformationGraphNode? connectionSource;
+
+    private TransformationGraphNode? connectionResult;
+
+    private TransformationGraphNode? revertTargetNode;
+
+    private readonly List<GraphUndoState> undoStates = new List<GraphUndoState>();
+
+    private GraphUndoState? baselineState;
+
+    private bool addRevertForNewNodes;
+
+    private Guid visualRevision;
+
+    private string status = "Add character nodes, then connect them into a chain or branch.";
+
+    private string previewText = "No graph preview generated.";
+
+    public ObservableCollection<TransformationGraphNode> Nodes { get; } = new ObservableCollection<TransformationGraphNode>();
+
+    public ObservableCollection<TransformationGraphEdge> Edges { get; } = new ObservableCollection<TransformationGraphEdge>();
+
+    public ObservableCollection<UnmappedGraphEntry> UnmappedEntries { get; } = new ObservableCollection<UnmappedGraphEntry>();
+
+    public ObservableCollection<GraphValidationFinding> Findings { get; } = new ObservableCollection<GraphValidationFinding>();
+
+    public TransformationGraphDocument Graph => graph;
+
+    public Guid VisualRevision
+    {
+        get
+        {
+            return visualRevision;
+        }
+        private set
+        {
+            SetField(ref visualRevision, value, "VisualRevision");
+        }
+    }
+
+    public TransformationGraphNode? SelectedNode
+    {
+        get
+        {
+            return selectedNode;
+        }
+        set
+        {
+            if (SetField(ref selectedNode, value, "SelectedNode"))
+            {
+                SuggestRevertTarget(value);
+                OnPropertyChanged("RevertActionLabel");
+                OnPropertyChanged("RevertGuidance");
+                NotifyCommands();
+            }
+        }
+    }
+
+    public TransformationGraphNode? RevertTargetNode
+    {
+        get
+        {
+            return revertTargetNode;
+        }
+        set
+        {
+            if (SetField(ref revertTargetNode, value, "RevertTargetNode"))
+            {
+                OnPropertyChanged("RevertActionLabel");
+                OnPropertyChanged("RevertGuidance");
+                NotifyCommands();
+            }
+        }
+    }
+
+    public string RevertActionLabel
+    {
+        get
+        {
+            if (SelectedNode != null)
+            {
+                if (RevertTargetNode != null)
+                {
+                    if (!SelectedNode.Id.Equals(RevertTargetNode.Id, StringComparison.OrdinalIgnoreCase))
+                    {
+                        return "Add revert: " + SelectedNode.Character.Name + " → " + RevertTargetNode.Character.Name;
+                    }
+                    return "Choose a different revert target";
+                }
+                return "Choose the earlier/base character";
+            }
+            return "Select the transformed character";
+        }
+    }
+
+    public string RevertGuidance
+    {
+        get
+        {
+            if (SelectedNode != null)
+            {
+                if (RevertTargetNode != null)
+                {
+                    if (!SelectedNode.Id.Equals(RevertTargetNode.Id, StringComparison.OrdinalIgnoreCase))
+                    {
+                        return $"This adds only {SelectedNode.Character.Name} → {RevertTargetNode.Character.Name} as a Powering Down footnote with cost 0. It does not reverse the main chain.";
+                    }
+                    return SelectedNode.Character.Name + " cannot revert to itself. Select the transformed/result node, then choose its earlier form.";
+                }
+                return "Choose the earlier or base form that " + SelectedNode.Character.Name + " should return to.";
+            }
+            return "Select the character that should power down—not the character it should become.";
+        }
+    }
+
+    public bool AddRevertForNewNodes
+    {
+        get
+        {
+            return addRevertForNewNodes;
+        }
+        set
+        {
+            SetField(ref addRevertForNewNodes, value, "AddRevertForNewNodes");
+        }
+    }
+
+    public string UndoLabel
+    {
+        get
+        {
+            if (undoStates.Count != 0)
+            {
+                List<GraphUndoState> list = undoStates;
+                return "Undo " + list[list.Count - 1].Description;
+            }
+            return "Undo last graph change";
+        }
+    }
+
+    public TransformationGraphEdge? SelectedEdge
+    {
+        get
+        {
+            return selectedEdge;
+        }
+        set
+        {
+            if (SetField(ref selectedEdge, value, "SelectedEdge"))
+            {
+                OnPropertyChanged("SelectedSupportCharacter");
+                OnPropertyChanged("SelectedEdgeHasUnsupportedSlot");
+                OnPropertyChanged("SelectedSlotStatus");
+                NotifyCommands();
+            }
+        }
+    }
+
+    public TransformationGraphNode? ConnectionSource
+    {
+        get
+        {
+            return connectionSource;
+        }
+        set
+        {
+            if (SetField(ref connectionSource, value, "ConnectionSource"))
+            {
+                NotifyCommands();
+            }
+        }
+    }
+
+    public TransformationGraphNode? ConnectionResult
+    {
+        get
+        {
+            return connectionResult;
+        }
+        set
+        {
+            if (SetField(ref connectionResult, value, "ConnectionResult"))
+            {
+                NotifyCommands();
+            }
+        }
+    }
+
+    public string SelectedSupportCharacter
+    {
+        get
+        {
+            string id = SelectedEdge?.SupportCharacterId;
+            if (string.IsNullOrWhiteSpace(id))
+            {
+                return "No support character";
+            }
+            CharacterRecord characterRecord = catalogProvider().FirstOrDefault((CharacterRecord item) => item.Id.Equals(id, StringComparison.OrdinalIgnoreCase));
+            if ((object)characterRecord != null)
+            {
+                return characterRecord.Name + " · " + characterRecord.Id;
+            }
+            return id;
+        }
+    }
+
+    public bool SelectedEdgeHasUnsupportedSlot
+    {
+        get
+        {
+            switch (SelectedEdge?.Slot)
+            {
+                default:
+                    return true;
+                case null:
+                case 0:
+                case 1:
+                case 2:
+                case 3:
+                    return false;
+            }
+        }
+    }
+
+    public string SelectedSlotStatus
+    {
+        get
+        {
+            if (!SelectedEdgeHasUnsupportedSlot)
+            {
+                return "Supported SlotNumber range: 0–3.";
+            }
+            return $"Slot {SelectedEdge.Slot} is invalid or unsupported. It is preserved until you explicitly choose a correction and is excluded from occupancy.";
+        }
+    }
+
+    public string Status
+    {
+        get
+        {
+            return status;
+        }
+        private set
+        {
+            SetField(ref status, value, "Status");
+        }
+    }
+
+    public string PreviewText
+    {
+        get
+        {
+            return previewText;
+        }
+        private set
+        {
+            SetField(ref previewText, value, "PreviewText");
+        }
+    }
+
+    public IReadOnlyList<KnownNumberChoice> Panels { get; } = new global::_003C_003Ez__ReadOnlyArray<KnownNumberChoice>(new KnownNumberChoice[3]
+    {
+        new KnownNumberChoice(0, "Panel 0 · vanilla/default transformation panel"),
+        new KnownNumberChoice(1, "Panel 1 · additional transformation panel"),
+        new KnownNumberChoice(2, "Panel 2 · common fusion/Potara panel")
+    });
+
+    public IReadOnlyList<KnownNumberChoice> Slots { get; } = new global::_003C_003Ez__ReadOnlyArray<KnownNumberChoice>(new KnownNumberChoice[4]
+    {
+        new KnownNumberChoice(0, "Slot 0 · Square (PlayStation) / X (Xbox)"),
+        new KnownNumberChoice(1, "Slot 1 · Triangle (PlayStation) / Y (Xbox)"),
+        new KnownNumberChoice(2, "Slot 2 · Circle (PlayStation) / B (Xbox)"),
+        new KnownNumberChoice(3, "Slot 3 · Cross (PlayStation) / A (Xbox)")
+    });
+
+    public IReadOnlyList<KnownNumberChoice> Animations { get; } = new global::_003C_003Ez__ReadOnlyArray<KnownNumberChoice>(new KnownNumberChoice[8]
+    {
+        new KnownNumberChoice(0, "0 · Powering Up 1"),
+        new KnownNumberChoice(1, "1 · Powering Up 2"),
+        new KnownNumberChoice(2, "2 · Powering Up 3"),
+        new KnownNumberChoice(3, "3 · Powering Down"),
+        new KnownNumberChoice(4, "4 · Fusion"),
+        new KnownNumberChoice(5, "5 · Potara"),
+        new KnownNumberChoice(6, "6 · Powering Up 2 (Alt)"),
+        new KnownNumberChoice(7, "7 · Powering Up 3 (Alt)")
+    });
+
+    public IReadOnlyList<KnownNullableNumberChoice> OverwriteSlots { get; } = new global::_003C_003Ez__ReadOnlyArray<KnownNullableNumberChoice>(new KnownNullableNumberChoice[7]
+    {
+        new KnownNullableNumberChoice(null, "Omit · valid optional field; preserve loader default"),
+        new KnownNullableNumberChoice(0, "0 · Powering Up 1"),
+        new KnownNullableNumberChoice(1, "1 · Powering Up 2"),
+        new KnownNullableNumberChoice(2, "2 · Powering Up 3"),
+        new KnownNullableNumberChoice(3, "3 · Powering Down"),
+        new KnownNullableNumberChoice(4, "4 · Powering Down (Alt)"),
+        new KnownNullableNumberChoice(7, "7 · observed import value; outside the field guide's 0–4 list")
+    });
+
+    public IReadOnlyList<KnownNumberChoice> BlastCosts { get; } = new global::_003C_003Ez__ReadOnlyArray<KnownNumberChoice>(new KnownNumberChoice[7]
+    {
+        new KnownNumberChoice(0, "0 · no blast stock"),
+        new KnownNumberChoice(1, "1 · one blast stock"),
+        new KnownNumberChoice(2, "2 · two blast stocks"),
+        new KnownNumberChoice(3, "3 · three blast stocks"),
+        new KnownNumberChoice(4, "4 · four blast stocks"),
+        new KnownNumberChoice(5, "5 · five blast stocks"),
+        new KnownNumberChoice(6, "6 · six blast stocks")
+    });
+
+    public IReadOnlyList<KnownDecimalChoice> HpRecoveryChoices { get; } = new global::_003C_003Ez__ReadOnlyArray<KnownDecimalChoice>(new KnownDecimalChoice[17]
+    {
+        new KnownDecimalChoice(0m, "0 · no HP recovery"),
+        new KnownDecimalChoice(2000m, "2,000 · observed revert value"),
+        new KnownDecimalChoice(3000m, "3,000 · observed chain/revert value"),
+        new KnownDecimalChoice(3500m, "3,500 · observed chain/revert value"),
+        new KnownDecimalChoice(10000m, "10,000 · common default"),
+        new KnownDecimalChoice(15000m, "15,000 · observed transform value"),
+        new KnownDecimalChoice(20000m, "20,000 · observed working transform"),
+        new KnownDecimalChoice(25000m, "25,000 · observed working transform"),
+        new KnownDecimalChoice(29000m, "29,000 · observed working transform"),
+        new KnownDecimalChoice(31000m, "31,000 · observed working transform"),
+        new KnownDecimalChoice(32000m, "32,000 · observed transform value"),
+        new KnownDecimalChoice(33000m, "33,000 · observed transform value"),
+        new KnownDecimalChoice(36000m, "36,000 · observed transform value"),
+        new KnownDecimalChoice(37000m, "37,000 · observed fusion value"),
+        new KnownDecimalChoice(39000m, "39,000 · observed fusion value"),
+        new KnownDecimalChoice(42000m, "42,000 · observed Potara value"),
+        new KnownDecimalChoice(46000m, "46,000 · observed Potara value")
+    });
+
+    public ICommand AddNodeCommand { get; }
+
+    public ICommand EditSelectedNodeCommand { get; }
+
+    public ICommand ConnectCommand { get; }
+
+    public ICommand PickSupportCharacterCommand { get; }
+
+    public ICommand DeleteNodeCommand { get; }
+
+    public ICommand DeleteEdgeCommand { get; }
+
+    public ICommand DuplicateEdgeCommand { get; }
+
+    public ICommand ReverseEdgeCommand { get; }
+
+    public ICommand AddRevertToBaseCommand { get; }
+
+    public ICommand UndoCommand { get; }
+
+    public ICommand RestoreBaselineCommand { get; }
+
+    public ICommand AutoLayoutCommand { get; }
+
+    public ICommand ValidateCommand { get; }
+
+    public ICommand PreviewCommand { get; }
+
+    public ICommand ImportCommand { get; }
+
+    public ICommand NewGraphCommand { get; }
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    public TransformationGraphWorkspaceViewModel(ITransformationGraphService service, IJsonDocumentService documents, IProjectDialogService dialogs, Func<CharacterRecord?> pickCharacter, Func<IReadOnlyList<CharacterRecord>>? catalogProvider = null)
+    {
+        TransformationGraphWorkspaceViewModel transformationGraphWorkspaceViewModel = this;
+        this.service = service ?? throw new ArgumentNullException("service");
+        this.documents = documents ?? throw new ArgumentNullException("documents");
+        this.dialogs = dialogs ?? throw new ArgumentNullException("dialogs");
+        this.pickCharacter = pickCharacter ?? throw new ArgumentNullException("pickCharacter");
+        this.catalogProvider = catalogProvider ?? ((Func<IReadOnlyList<CharacterRecord>>)(() => Array.Empty<CharacterRecord>()));
+        graph = service.Create();
+        AddNodeCommand = new RelayCommand(delegate
+        {
+            transformationGraphWorkspaceViewModel.AddNode();
+        });
+        EditSelectedNodeCommand = new RelayCommand(delegate
+        {
+            transformationGraphWorkspaceViewModel.EditSelectedNode();
+        }, (object? _) => transformationGraphWorkspaceViewModel.SelectedNode != null);
+        ConnectCommand = new RelayCommand(delegate
+        {
+            transformationGraphWorkspaceViewModel.ConnectSelected();
+        }, (object? _) => transformationGraphWorkspaceViewModel.Nodes.Count >= 2);
+        PickSupportCharacterCommand = new RelayCommand(delegate
+        {
+            transformationGraphWorkspaceViewModel.PickSupportCharacter();
+        }, (object? _) => transformationGraphWorkspaceViewModel.SelectedEdge != null);
+        DeleteNodeCommand = new RelayCommand(delegate
+        {
+            transformationGraphWorkspaceViewModel.DeleteNode();
+        }, (object? _) => transformationGraphWorkspaceViewModel.SelectedNode != null);
+        DeleteEdgeCommand = new RelayCommand(delegate
+        {
+            transformationGraphWorkspaceViewModel.DeleteEdge();
+        }, (object? _) => transformationGraphWorkspaceViewModel.SelectedEdge != null);
+        DuplicateEdgeCommand = new RelayCommand(delegate
+        {
+            transformationGraphWorkspaceViewModel.DuplicateEdge();
+        }, (object? _) => transformationGraphWorkspaceViewModel.SelectedEdge != null);
+        ReverseEdgeCommand = new RelayCommand(delegate
+        {
+            transformationGraphWorkspaceViewModel.ReverseEdge();
+        }, (object? _) => transformationGraphWorkspaceViewModel.SelectedEdge != null);
+        AddRevertToBaseCommand = new RelayCommand(delegate
+        {
+            transformationGraphWorkspaceViewModel.AddRevertToBase();
+        }, (object? _) => transformationGraphWorkspaceViewModel.SelectedNode != null && transformationGraphWorkspaceViewModel.RevertTargetNode != null && !transformationGraphWorkspaceViewModel.SelectedNode.Id.Equals(transformationGraphWorkspaceViewModel.RevertTargetNode.Id, StringComparison.OrdinalIgnoreCase));
+        UndoCommand = new RelayCommand(delegate
+        {
+            transformationGraphWorkspaceViewModel.Undo();
+        }, (object? _) => transformationGraphWorkspaceViewModel.undoStates.Count > 0);
+        RestoreBaselineCommand = new RelayCommand(delegate
+        {
+            transformationGraphWorkspaceViewModel.RestoreBaseline();
+        }, (object? _) => (object)transformationGraphWorkspaceViewModel.baselineState != null);
+        AutoLayoutCommand = new RelayCommand(delegate
+        {
+            transformationGraphWorkspaceViewModel.AutoLayout();
+        });
+        ValidateCommand = new RelayCommand(delegate
+        {
+            transformationGraphWorkspaceViewModel.Validate();
+        });
+        PreviewCommand = new RelayCommand(delegate
+        {
+            transformationGraphWorkspaceViewModel.Generate();
+        });
+        ImportCommand = new RelayCommand(delegate
+        {
+            transformationGraphWorkspaceViewModel.Import();
+        });
+        NewGraphCommand = new RelayCommand(delegate
+        {
+            transformationGraphWorkspaceViewModel.SetGraph(service.Create(), "Started a new in-memory transformation graph.");
+        });
+        RefreshCollections();
+        baselineState = CreateState("initial graph");
+        NotifyCommands();
+    }
+
+    public TransformationGraphPreview Generate()
+    {
+        TransformationGraphPreview transformationGraphPreview = service.Generate(graph);
+        PreviewText = transformationGraphPreview.FormattedJson;
+        Replace(Findings, transformationGraphPreview.Findings);
+        Status = (transformationGraphPreview.IsValid ? $"Generated {transformationGraphPreview.BuilderPreview.Entries.Count} edge entries; {transformationGraphPreview.Changes.Count} changes are listed." : "The graph preview contains blocking errors. Review validation findings.");
+        return transformationGraphPreview;
+    }
+
+    public void SetSlotRecommendation(TransformationGraphEdge edge, SlotRecommendationResult recommendation)
+    {
+        edge.SlotRecommendation = recommendation;
+        VisualRevision = Guid.NewGuid();
+    }
+
+    public void CaptureUndoState(string description)
+    {
+        undoStates.Add(CreateState(description));
+        if (undoStates.Count > 50)
+        {
+            undoStates.RemoveAt(0);
+        }
+        OnPropertyChanged("UndoLabel");
+        NotifyCommands();
+    }
+
+    public void NotifySelectedEdgeChanged()
+    {
+        if (SelectedEdge != null)
+        {
+            SelectedEdge.IsDirty = true;
+            if (!SelectedEdgeHasUnsupportedSlot)
+            {
+                SelectedEdge.ExperimentalSlotConfirmed = false;
+            }
+            OnPropertyChanged("SelectedEdgeHasUnsupportedSlot");
+            OnPropertyChanged("SelectedSlotStatus");
+            VisualRevision = Guid.NewGuid();
+            Status = "Updated " + SelectedEdge.EntryName + ". Use Undo if the change was accidental.";
+        }
+    }
+
+    public TransformationGraphEdge ConnectNodes(TransformationGraphNode source, TransformationGraphNode result)
+    {
+        ArgumentNullException.ThrowIfNull(source, "source");
+        ArgumentNullException.ThrowIfNull(result, "result");
+        CaptureUndoState("connection");
+        SelectedEdge = service.Connect(graph, source.Id, result.Id);
+        RefreshCollections();
+        SelectedNode = result;
+        RevertTargetNode = source;
+        Status = $"Connected {source.Character.Name} to {result.Character.Name}. {result.Character.Name} is selected; its suggested revert target is {source.Character.Name}.";
+        return SelectedEdge;
+    }
+
+    private void AddNode()
+    {
+        CharacterRecord character = pickCharacter();
+        if ((object)character == null)
+        {
+            return;
+        }
+        bool flag = graph.Nodes.Any((TransformationGraphNode item) => item.Id.Equals(character.Id, StringComparison.OrdinalIgnoreCase));
+        TransformationGraphNode transformationGraphNode = RevertTargetNode;
+        CaptureUndoState("added character");
+        SelectedNode = service.AddNode(graph, character, 60 + Nodes.Count * 40, 60 + Nodes.Count * 30);
+        if (!flag && AddRevertForNewNodes && transformationGraphNode != null && !transformationGraphNode.Id.Equals(SelectedNode.Id, StringComparison.OrdinalIgnoreCase))
+        {
+            service.AddRevertToBase(graph, SelectedNode.Id, transformationGraphNode.Id);
+        }
+        RefreshCollections();
+        if (ConnectionSource == null)
+        {
+            TransformationGraphNode transformationGraphNode2 = (ConnectionSource = SelectedNode);
+        }
+        if (ConnectionResult == null)
+        {
+            TransformationGraphNode transformationGraphNode2 = (ConnectionResult = Nodes.FirstOrDefault((TransformationGraphNode item) => item != ConnectionSource));
+        }
+        Status = ((AddRevertForNewNodes && !flag && transformationGraphNode != null) ? $"Added {character.Name} ({character.Id}) with an individual revert footnote to {transformationGraphNode.Character.Name}." : $"Added {character.Name} ({character.Id}).");
+    }
+
+    private void EditSelectedNode()
+    {
+        if (SelectedNode == null)
+        {
+            return;
+        }
+        CharacterRecord characterRecord = pickCharacter();
+        if ((object)characterRecord == null)
+        {
+            return;
+        }
+        try
+        {
+            CaptureUndoState("edited linked character");
+            string name = SelectedNode.Character.Name;
+            SelectedNode = service.ReplaceNodeCharacter(graph, SelectedNode.Id, characterRecord);
+            RefreshCollections();
+            Status = $"Replaced {name} with {characterRecord.Name}; every linked route now follows {characterRecord.Id}.";
+        }
+        catch (InvalidOperationException ex)
+        {
+            if (undoStates.Count > 0)
+            {
+                undoStates.RemoveAt(undoStates.Count - 1);
+                OnPropertyChanged("UndoLabel");
+            }
+            dialogs.ShowError("Character already present", ex.Message);
+            NotifyCommands();
+        }
+    }
+
+    private void ConnectSelected()
+    {
+        if (ConnectionSource != null && ConnectionResult != null && ConnectionSource != ConnectionResult)
+        {
+            CaptureUndoState("connection");
+            TransformationGraphNode transformationGraphNode = ConnectionSource;
+            TransformationGraphNode transformationGraphNode2 = ConnectionResult;
+            SelectedEdge = service.Connect(graph, transformationGraphNode.Id, transformationGraphNode2.Id);
+            RefreshCollections();
+            SelectedNode = transformationGraphNode2;
+            RevertTargetNode = transformationGraphNode;
+            Status = $"Connected {transformationGraphNode.Character.Name} to {transformationGraphNode2.Character.Name}. {transformationGraphNode2.Character.Name} is now selected; add its suggested revert to {transformationGraphNode.Character.Name} only if this form should power down.";
+            return;
+        }
+        if (SelectedNode == null)
+        {
+            SelectedNode = Nodes.FirstOrDefault();
+            Status = "Select a source node, then choose Connect again to connect it to the next node.";
+            return;
+        }
+        TransformationGraphNode transformationGraphNode3 = Nodes.FirstOrDefault((TransformationGraphNode item) => !item.Id.Equals(SelectedNode.Id, StringComparison.OrdinalIgnoreCase));
+        if (transformationGraphNode3 != null)
+        {
+            CaptureUndoState("connection");
+            TransformationGraphNode transformationGraphNode4 = SelectedNode;
+            SelectedEdge = service.Connect(graph, transformationGraphNode4.Id, transformationGraphNode3.Id);
+            RefreshCollections();
+            SelectedNode = transformationGraphNode3;
+            RevertTargetNode = transformationGraphNode4;
+            Status = $"Connected {transformationGraphNode4.Character.Name} to {transformationGraphNode3.Character.Name}. {transformationGraphNode3.Character.Name} is selected with {transformationGraphNode4.Character.Name} suggested as its optional revert target.";
+        }
+    }
+
+    private void PickSupportCharacter()
+    {
+        if (SelectedEdge != null)
+        {
+            CharacterRecord characterRecord = pickCharacter();
+            if ((object)characterRecord != null)
+            {
+                CaptureUndoState("support character");
+                SelectedEdge.SupportCharacterId = characterRecord.Id;
+                SelectedEdge.IsDirty = true;
+                OnPropertyChanged("SelectedSupportCharacter");
+                OnPropertyChanged("Edges");
+                Status = $"Support character set to {characterRecord.Name} ({characterRecord.Id}).";
+            }
+        }
+    }
+
+    private void DeleteNode()
+    {
+        if (SelectedNode != null && graph.Edges.All((TransformationGraphEdge item) => item.IsRemoved || (!item.SourceNodeId.Equals(SelectedNode.Id, StringComparison.OrdinalIgnoreCase) && !item.ResultNodeId.Equals(SelectedNode.Id, StringComparison.OrdinalIgnoreCase))))
+        {
+            CaptureUndoState("deleted character");
+            service.DeleteUnusedNode(graph, SelectedNode.Id);
+            SelectedNode = null;
+            RefreshCollections();
+            Status = "Deleted the unused node.";
+        }
+        else
+        {
+            Status = "Only unused nodes can be deleted. Delete connected edges first.";
+        }
+    }
+
+    private void DeleteEdge()
+    {
+        if (SelectedEdge != null)
+        {
+            CaptureUndoState("deleted route");
+            service.DeleteEdge(graph, SelectedEdge.Id);
+            SelectedEdge = null;
+            RefreshCollections();
+            Status = "Removed the edge from the generated preview; imported source data remains untouched until export.";
+        }
+    }
+
+    private void DuplicateEdge()
+    {
+        if (SelectedEdge != null)
+        {
+            CaptureUndoState("duplicated route");
+            SelectedEdge = service.DuplicateEdge(graph, SelectedEdge.Id);
+            RefreshCollections();
+            Validate();
+        }
+    }
+
+    private void ReverseEdge()
+    {
+        if (SelectedEdge != null)
+        {
+            CaptureUndoState("reverse route");
+            SelectedEdge = service.ReverseEdge(graph, SelectedEdge.Id);
+            RefreshCollections();
+            Status = "Added a reverse edge. It remains optional and editable.";
+        }
+    }
+
+    private void AddRevertToBase()
+    {
+        if (SelectedNode != null && RevertTargetNode != null && !SelectedNode.Id.Equals(RevertTargetNode.Id, StringComparison.OrdinalIgnoreCase))
+        {
+            if (graph.Edges.Any((TransformationGraphEdge item) => !item.IsRemoved && item.IsRevert && item.SourceNodeId.Equals(SelectedNode.Id, StringComparison.OrdinalIgnoreCase) && item.ResultNodeId.Equals(RevertTargetNode.Id, StringComparison.OrdinalIgnoreCase)))
+            {
+                Status = SelectedNode.Character.Name + " already has a revert footnote to " + RevertTargetNode.Character.Name + ".";
+                return;
+            }
+            CaptureUndoState("revert footnote");
+            string name = SelectedNode.Character.Name;
+            string name2 = RevertTargetNode.Character.Name;
+            SelectedEdge = service.AddRevertToBase(graph, SelectedNode.Id, RevertTargetNode.Id);
+            RefreshCollections();
+            Status = $"Added an optional revert footnote from {name} to {name2}. It does not change the main chain hierarchy.";
+        }
+    }
+
+    private void SuggestRevertTarget(TransformationGraphNode? node)
+    {
+        if (node == null)
+        {
+            return;
+        }
+        string predecessorId = graph.Edges.LastOrDefault((TransformationGraphEdge edge) => !edge.IsRemoved && !edge.IsRevert && edge.ResultNodeId.Equals(node.Id, StringComparison.OrdinalIgnoreCase))?.SourceNodeId;
+        TransformationGraphNode transformationGraphNode = ((predecessorId == null) ? null : graph.Nodes.FirstOrDefault((TransformationGraphNode candidate) => candidate.Id.Equals(predecessorId, StringComparison.OrdinalIgnoreCase)));
+        if (transformationGraphNode != null)
+        {
+            RevertTargetNode = transformationGraphNode;
+            return;
+        }
+        TransformationGraphNode? transformationGraphNode2 = RevertTargetNode;
+        if (transformationGraphNode2 != null && transformationGraphNode2.Id.Equals(node.Id, StringComparison.OrdinalIgnoreCase))
+        {
+            RevertTargetNode = null;
+        }
+    }
+
+    private void AutoLayout()
+    {
+        CaptureUndoState("arranged graph");
+        service.AutoLayout(graph);
+        RefreshCollections();
+        Status = "Applied a left-to-right graph layout immediately. Revert footnotes were kept out of the main hierarchy.";
+    }
+
+    private void Undo()
+    {
+        if (undoStates.Count != 0)
+        {
+            List<GraphUndoState> list = undoStates;
+            GraphUndoState graphUndoState = list[list.Count - 1];
+            undoStates.RemoveAt(undoStates.Count - 1);
+            RestoreState(graphUndoState);
+            Status = "Undid " + graphUndoState.Description + ".";
+            OnPropertyChanged("UndoLabel");
+            NotifyCommands();
+        }
+    }
+
+    private void RestoreBaseline()
+    {
+        if ((object)baselineState != null)
+        {
+            CaptureUndoState("baseline restore");
+            RestoreState(baselineState);
+            Status = "Restored the graph to its last import or new-graph baseline. Disk files were not changed.";
+        }
+    }
+
+    private void Validate()
+    {
+        IReadOnlyList<GraphValidationFinding> readOnlyList = service.Validate(graph);
+        Replace(Findings, readOnlyList);
+        Status = ((readOnlyList.Count == 0) ? "Graph validation found no known issues." : $"Graph validation found {readOnlyList.Count} item(s).");
+    }
+
+    private void Import()
+    {
+        string text = dialogs.PickOpenJson(null);
+        if (text == null)
+        {
+            return;
+        }
+        try
+        {
+            SparkForgeJsonDocument document = documents.Load(File.ReadAllBytes(text));
+            SetGraph(service.Import(document, text, catalogProvider()), "Imported " + text + ". Recognized transformations are mapped; unmapped entries remain preserved.");
+        }
+        catch (Exception ex) when (((ex is IOException || ex is UnauthorizedAccessException || ex is JsonDocumentFormatException) ? 1 : 0) != 0)
+        {
+            dialogs.ShowError("Import failed", ex.Message);
+        }
+    }
+
+    private void SetGraph(TransformationGraphDocument value, string message)
+    {
+        graph = value;
+        OnPropertyChanged("Graph");
+        SelectedNode = null;
+        SelectedEdge = null;
+        ConnectionSource = null;
+        ConnectionResult = null;
+        RevertTargetNode = null;
+        RefreshCollections();
+        Validate();
+        undoStates.Clear();
+        baselineState = CreateState("graph baseline");
+        OnPropertyChanged("UndoLabel");
+        NotifyCommands();
+        Status = message;
+    }
+
+    private void RefreshCollections()
+    {
+        Replace(Nodes, graph.Nodes);
+        Replace(Edges, graph.Edges.Where((TransformationGraphEdge item) => !item.IsRemoved));
+        Replace(UnmappedEntries, graph.UnmappedEntries);
+        if (ConnectionSource != null)
+        {
+            ConnectionSource = Nodes.FirstOrDefault((TransformationGraphNode item) => item.Id.Equals(ConnectionSource.Id, StringComparison.OrdinalIgnoreCase));
+        }
+        if (ConnectionResult != null)
+        {
+            ConnectionResult = Nodes.FirstOrDefault((TransformationGraphNode item) => item.Id.Equals(ConnectionResult.Id, StringComparison.OrdinalIgnoreCase));
+        }
+        if (RevertTargetNode != null)
+        {
+            RevertTargetNode = Nodes.FirstOrDefault((TransformationGraphNode item) => item.Id.Equals(RevertTargetNode.Id, StringComparison.OrdinalIgnoreCase));
+        }
+        if (ConnectionSource == null)
+        {
+            TransformationGraphNode transformationGraphNode = (ConnectionSource = Nodes.FirstOrDefault());
+        }
+        if (ConnectionResult == null)
+        {
+            TransformationGraphNode transformationGraphNode = (ConnectionResult = Nodes.FirstOrDefault((TransformationGraphNode item) => item != ConnectionSource));
+        }
+        VisualRevision = Guid.NewGuid();
+        OnPropertyChanged("Graph");
+        NotifyCommands();
+    }
+
+    private void NotifyCommands()
+    {
+        foreach (RelayCommand item in new ICommand[10] { ConnectCommand, PickSupportCharacterCommand, DeleteNodeCommand, DeleteEdgeCommand, DuplicateEdgeCommand, ReverseEdgeCommand, AddRevertToBaseCommand, EditSelectedNodeCommand, UndoCommand, RestoreBaselineCommand }.OfType<RelayCommand>())
+        {
+            item.NotifyCanExecuteChanged();
+        }
+    }
+
+    private static void Replace<T>(ObservableCollection<T> destination, IEnumerable<T> source)
+    {
+        destination.Clear();
+        foreach (T item in source)
+        {
+            destination.Add(item);
+        }
+    }
+
+    private GraphUndoState CreateState(string description)
+    {
+        return new GraphUndoState(CloneGraph(graph), SelectedNode?.Id, SelectedEdge?.Id, ConnectionSource?.Id, ConnectionResult?.Id, RevertTargetNode?.Id, description);
+    }
+
+    private void RestoreState(GraphUndoState state)
+    {
+        graph = CloneGraph(state.Graph);
+        OnPropertyChanged("Graph");
+        selectedNode = null;
+        selectedEdge = null;
+        connectionSource = null;
+        connectionResult = null;
+        revertTargetNode = null;
+        RefreshCollections();
+        SelectedNode = FindNode(state.SelectedNodeId);
+        SelectedEdge = (string.IsNullOrWhiteSpace(state.SelectedEdgeId) ? null : Edges.FirstOrDefault((TransformationGraphEdge item) => item.Id == state.SelectedEdgeId));
+        ConnectionSource = FindNode(state.ConnectionSourceId) ?? Nodes.FirstOrDefault();
+        ConnectionResult = FindNode(state.ConnectionResultId) ?? Nodes.FirstOrDefault((TransformationGraphNode item) => item != ConnectionSource);
+        RevertTargetNode = FindNode(state.RevertTargetNodeId);
+        Validate();
+        VisualRevision = Guid.NewGuid();
+    }
+
+    private TransformationGraphNode? FindNode(string? id)
+    {
+        if (!string.IsNullOrWhiteSpace(id))
+        {
+            return Nodes.FirstOrDefault((TransformationGraphNode item) => item.Id.Equals(id, StringComparison.OrdinalIgnoreCase));
+        }
+        return null;
+    }
+
+    private static TransformationGraphDocument CloneGraph(TransformationGraphDocument source)
+    {
+        TransformationGraphDocument transformationGraphDocument = new TransformationGraphDocument(source.SourceDocument, source.SourcePath, source.OriginalSourceJson);
+        transformationGraphDocument.Nodes.AddRange(source.Nodes.Select((TransformationGraphNode item) => new TransformationGraphNode(item.Id, item.Character, item.X, item.Y)));
+        transformationGraphDocument.Edges.AddRange(source.Edges.Select(CloneEdge));
+        transformationGraphDocument.UnmappedEntries.AddRange(source.UnmappedEntries.Select((UnmappedGraphEntry item) => new UnmappedGraphEntry(item.GroupName, item.EntryName, item.Value?.DeepClone(), item.Status, item.Reason)));
+        return transformationGraphDocument;
+    }
+
+    private static TransformationGraphEdge CloneEdge(TransformationGraphEdge item)
+    {
+        return new TransformationGraphEdge
+        {
+            Id = item.Id,
+            SourceNodeId = item.SourceNodeId,
+            ResultNodeId = item.ResultNodeId,
+            SupportCharacterId = item.SupportCharacterId,
+            Panel = item.Panel,
+            Slot = item.Slot,
+            AnimationSelection = item.AnimationSelection,
+            DonorPart1 = item.DonorPart1,
+            DonorPart2 = item.DonorPart2,
+            OverwriteSlot = item.OverwriteSlot,
+            BlastStockCost = item.BlastStockCost,
+            HpRecovery = item.HpRecovery,
+            AddTransformation = item.AddTransformation,
+            KeepCostume = item.KeepCostume,
+            GroupName = item.GroupName,
+            EntryName = item.EntryName,
+            OriginalPath = item.OriginalPath,
+            OriginalGroupName = item.OriginalGroupName,
+            OriginalEntryName = item.OriginalEntryName,
+            OriginalValue = ((item.OriginalValue == null) ? null : ((JsonObject)item.OriginalValue.DeepClone())),
+            UnknownPreservedFields = (JsonObject)item.UnknownPreservedFields.DeepClone(),
+            MappingStatus = item.MappingStatus,
+            MappingWarnings = item.MappingWarnings.ToArray(),
+            IsRemoved = item.IsRemoved,
+            IsDirty = item.IsDirty,
+            SlotRecommendation = item.SlotRecommendation,
+            ExperimentalSlotConfirmed = item.ExperimentalSlotConfirmed
+        };
+    }
+
+    private bool SetField<T>(ref T field, T value, [CallerMemberName] string? name = null)
+    {
+        if (EqualityComparer<T>.Default.Equals(field, value))
+        {
+            return false;
+        }
+        field = value;
+        OnPropertyChanged(name);
+        return true;
+    }
+
+    private void OnPropertyChanged([CallerMemberName] string? name = null)
+    {
+        this.PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+    }
+}

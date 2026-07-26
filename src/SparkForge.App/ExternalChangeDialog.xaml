@@ -1,0 +1,19 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Window x:Class="SparkForge.App.ExternalChangeDialog" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="External file change detected" Icon="Assets/SparkForgeApp.ico" Width="620" SizeToContent="Height" ResizeMode="NoResize" WindowStartupLocation="CenterOwner" ShowInTaskbar="False" xmlns:app="clr-namespace:SparkForge.App;assembly=SparkForge.App">
+  <Grid Margin="20">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="Auto" />
+    </Grid.RowDefinitions>
+    <TextBlock FontSize="18" FontWeight="SemiBold" Text="The disk file changed after it was loaded" />
+    <TextBlock Name="MessageText" Grid.Row="1" Margin="0,10,0,18" TextWrapping="Wrap" />
+    <WrapPanel Grid.Row="2" HorizontalAlignment="Right">
+      <Button Margin="4" Padding="12,6" Click="ReloadClick">Reload from Disk</Button>
+      <Button Margin="4" Padding="12,6" Click="CompareClick">Compare</Button>
+      <Button Margin="4" Padding="12,6" Click="SaveAsClick">Save As New File</Button>
+      <Button Margin="4" Padding="12,6" Click="OverwriteClick">Overwrite</Button>
+      <Button Margin="4" Padding="12,6" IsCancel="True" Click="CancelClick">Cancel</Button>
+    </WrapPanel>
+  </Grid>
+</Window>

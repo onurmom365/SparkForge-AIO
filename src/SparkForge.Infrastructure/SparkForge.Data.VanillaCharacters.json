@@ -1,0 +1,1026 @@
+[
+  {
+    "name": "Goku (Z - Early)",
+    "id": "0000_00"
+  },
+  {
+    "name": "Goku (Z - Mid)",
+    "id": "0000_10"
+  },
+  {
+    "name": "Goku (Z - Mid) Super Saiyan",
+    "id": "0000_11"
+  },
+  {
+    "name": "Goku (Z - End)",
+    "id": "0000_20"
+  },
+  {
+    "name": "Goku (Z - End) Super Saiyan",
+    "id": "0000_21"
+  },
+  {
+    "name": "Goku (Z - End) Super Saiyan 2",
+    "id": "0000_22"
+  },
+  {
+    "name": "Goku (Z - End) Super Saiyan 3",
+    "id": "0000_23"
+  },
+  {
+    "name": "Goku (GT) Super Saiyan 4",
+    "id": "0000_33"
+  },
+  {
+    "name": "Goku (Super)",
+    "id": "0000_40"
+  },
+  {
+    "name": "Goku (Super) Super Saiyan",
+    "id": "0000_41"
+  },
+  {
+    "name": "Goku (Super) Super Saiyan God Super Saiyan",
+    "id": "0000_43"
+  },
+  {
+    "name": "Goku (Super) Ultra Instinct -Sign-",
+    "id": "0000_50"
+  },
+  {
+    "name": "Goku (Super) Ultra Instinct",
+    "id": "0000_51"
+  },
+  {
+    "name": "Goku (Super) Super Saiyan God",
+    "id": "0001_42"
+  },
+  {
+    "name": "Goku (GT)",
+    "id": "0002_30"
+  },
+  {
+    "name": "Goku (GT) Super Saiyan",
+    "id": "0002_31"
+  },
+  {
+    "name": "Goku (GT) Super Saiyan 3",
+    "id": "0002_32"
+  },
+  {
+    "name": "Goku (Teen)",
+    "id": "0002_50"
+  },
+  {
+    "name": "Vegeta (Z - Scouter)",
+    "id": "0020_00"
+  },
+  {
+    "name": "Vegeta (Z - Early)",
+    "id": "0020_10"
+  },
+  {
+    "name": "Vegeta (Z - Early) Super Saiyan",
+    "id": "0020_11"
+  },
+  {
+    "name": "Vegeta (Z - End)",
+    "id": "0020_30"
+  },
+  {
+    "name": "Vegeta (Z - End) Super Saiyan",
+    "id": "0020_31"
+  },
+  {
+    "name": "Vegeta (Z - End) Super Saiyan 2",
+    "id": "0020_32"
+  },
+  {
+    "name": "Majin Vegeta",
+    "id": "0020_40"
+  },
+  {
+    "name": "Vegeta (GT) Super Saiyan 4",
+    "id": "0020_50"
+  },
+  {
+    "name": "Vegeta (Super)",
+    "id": "0020_60"
+  },
+  {
+    "name": "Vegeta (Super) Super Saiyan",
+    "id": "0020_61"
+  },
+  {
+    "name": "Vegeta (Super) Super Saiyan God Super Saiyan",
+    "id": "0020_63"
+  },
+  {
+    "name": "Super Vegeta",
+    "id": "0021_20"
+  },
+  {
+    "name": "Vegeta (Super) Super Saiyan God",
+    "id": "0022_62"
+  },
+  {
+    "name": "Great Ape Vegeta",
+    "id": "0023_00"
+  },
+  {
+    "name": "Gohan (Kid)",
+    "id": "0030_00"
+  },
+  {
+    "name": "Gohan (Teen)",
+    "id": "0031_00"
+  },
+  {
+    "name": "Gohan (Teen) Super Saiyan",
+    "id": "0031_01"
+  },
+  {
+    "name": "Gohan (Teen) Super Saiyan 2",
+    "id": "0031_02"
+  },
+  {
+    "name": "Gohan (Adult)",
+    "id": "0032_00"
+  },
+  {
+    "name": "Gohan (Adult) Super Saiyan",
+    "id": "0032_01"
+  },
+  {
+    "name": "Gohan (Adult) Super Saiyan 2",
+    "id": "0032_02"
+  },
+  {
+    "name": "Great Saiyaman",
+    "id": "0032_10"
+  },
+  {
+    "name": "Ultimate Gohan",
+    "id": "0032_20"
+  },
+  {
+    "name": "Gohan (Future)",
+    "id": "0032_30"
+  },
+  {
+    "name": "Gohan (Future) Super Saiyan",
+    "id": "0032_31"
+  },
+  {
+    "name": "Piccolo",
+    "id": "0040_00"
+  },
+  {
+    "name": "Piccolo (Fused with Kami)",
+    "id": "0040_10"
+  },
+  {
+    "name": "Nail",
+    "id": "0040_20"
+  },
+  {
+    "name": "Krillin",
+    "id": "0050_00"
+  },
+  {
+    "name": "Yamcha",
+    "id": "0060_00"
+  },
+  {
+    "name": "Tien",
+    "id": "0070_00"
+  },
+  {
+    "name": "Trunks (Sword)",
+    "id": "0080_00"
+  },
+  {
+    "name": "Trunks (Sword) Super Saiyan",
+    "id": "0080_01"
+  },
+  {
+    "name": "Trunks (Melee)",
+    "id": "0080_10"
+  },
+  {
+    "name": "Trunks (Melee) Super Saiyan",
+    "id": "0080_11"
+  },
+  {
+    "name": "Future Trunks",
+    "id": "0080_30"
+  },
+  {
+    "name": "Future Trunks Super Saiyan",
+    "id": "0080_31"
+  },
+  {
+    "name": "Super Trunks",
+    "id": "0081_20"
+  },
+  {
+    "name": "Trunks (Kid)",
+    "id": "0082_00"
+  },
+  {
+    "name": "Trunks (Kid) Super Saiyan",
+    "id": "0082_01"
+  },
+  {
+    "name": "Goten",
+    "id": "0090_00"
+  },
+  {
+    "name": "Goten Super Saiyan",
+    "id": "0090_01"
+  },
+  {
+    "name": "Vegito",
+    "id": "0100_00"
+  },
+  {
+    "name": "Super Vegito",
+    "id": "0100_01"
+  },
+  {
+    "name": "Vegito Super Saiyan God Super Saiyan",
+    "id": "0100_02"
+  },
+  {
+    "name": "Gogeta (Super)",
+    "id": "0110_00"
+  },
+  {
+    "name": "Gogeta (Super) Super Saiyan",
+    "id": "0110_01"
+  },
+  {
+    "name": "Gogeta (GT) Super Saiyan 4",
+    "id": "0110_02"
+  },
+  {
+    "name": "Gogeta (Super) Super Saiyan God Super Saiyan",
+    "id": "0110_03"
+  },
+  {
+    "name": "Super Gogeta (Z)",
+    "id": "0110_04"
+  },
+  {
+    "name": "Gotenks",
+    "id": "0120_00"
+  },
+  {
+    "name": "Gotenks Super Saiyan",
+    "id": "0120_01"
+  },
+  {
+    "name": "Gotenks Super Saiyan 3",
+    "id": "0120_02"
+  },
+  {
+    "name": "Videl",
+    "id": "0130_00"
+  },
+  {
+    "name": "Master Roshi",
+    "id": "0140_00"
+  },
+  {
+    "name": "Master Roshi Full Power",
+    "id": "0141_00"
+  },
+  {
+    "name": "Frieza (Z) 1st Form",
+    "id": "0150_00"
+  },
+  {
+    "name": "Frieza (Z) 2nd Form",
+    "id": "0151_00"
+  },
+  {
+    "name": "Frieza (Z) 3rd Form",
+    "id": "0152_00"
+  },
+  {
+    "name": "Frieza (Z) 4th Form",
+    "id": "0153_00"
+  },
+  {
+    "name": "Mecha Frieza",
+    "id": "0153_10"
+  },
+  {
+    "name": "Frieza (Super)",
+    "id": "0153_20"
+  },
+  {
+    "name": "Frieza (Z) Full Power",
+    "id": "0154_00"
+  },
+  {
+    "name": "Golden Frieza",
+    "id": "0155_00"
+  },
+  {
+    "name": "Cell 1st Form",
+    "id": "0160_00"
+  },
+  {
+    "name": "Cell 2nd Form",
+    "id": "0161_00"
+  },
+  {
+    "name": "Cell Perfect Form",
+    "id": "0162_00"
+  },
+  {
+    "name": "Perfect Cell",
+    "id": "0162_01"
+  },
+  {
+    "name": "Cell Jr.",
+    "id": "0163_00"
+  },
+  {
+    "name": "Majin Buu",
+    "id": "0170_00"
+  },
+  {
+    "name": "Majin Buu (Evil)",
+    "id": "0171_00"
+  },
+  {
+    "name": "Super Buu",
+    "id": "0172_00"
+  },
+  {
+    "name": "Super Buu (Gotenks Absorbed)",
+    "id": "0172_10"
+  },
+  {
+    "name": "Super Buu (Gohan Absorbed)",
+    "id": "0172_11"
+  },
+  {
+    "name": "Kid Buu",
+    "id": "0173_00"
+  },
+  {
+    "name": "Mr. Satan",
+    "id": "0180_00"
+  },
+  {
+    "name": "Chiaotzu",
+    "id": "0190_00"
+  },
+  {
+    "name": "Yajirobe",
+    "id": "0210_00"
+  },
+  {
+    "name": "Pan (GT)",
+    "id": "0230_00"
+  },
+  {
+    "name": "Uub (GT)",
+    "id": "0240_00"
+  },
+  {
+    "name": "Majuub (GT)",
+    "id": "0240_01"
+  },
+  {
+    "name": "Bardock",
+    "id": "0310_00"
+  },
+  {
+    "name": "Raditz",
+    "id": "0320_00"
+  },
+  {
+    "name": "Saibaman",
+    "id": "0330_00"
+  },
+  {
+    "name": "Nappa",
+    "id": "0340_00"
+  },
+  {
+    "name": "Zarbon",
+    "id": "0350_00"
+  },
+  {
+    "name": "Super Zarbon",
+    "id": "0351_00"
+  },
+  {
+    "name": "Dodoria",
+    "id": "0360_00"
+  },
+  {
+    "name": "Cui",
+    "id": "0370_00"
+  },
+  {
+    "name": "Captain Ginyu",
+    "id": "0380_00"
+  },
+  {
+    "name": "Recoome",
+    "id": "0390_00"
+  },
+  {
+    "name": "Burter",
+    "id": "0400_00"
+  },
+  {
+    "name": "Jeice",
+    "id": "0410_00"
+  },
+  {
+    "name": "Guldo",
+    "id": "0420_00"
+  },
+  {
+    "name": "King Cold",
+    "id": "0430_00"
+  },
+  {
+    "name": "Android 16",
+    "id": "0440_00"
+  },
+  {
+    "name": "Android 17 (Z)",
+    "id": "0450_00"
+  },
+  {
+    "name": "Android 17 (Super)",
+    "id": "0450_10"
+  },
+  {
+    "name": "Android 18",
+    "id": "0460_00"
+  },
+  {
+    "name": "Android 19",
+    "id": "0470_00"
+  },
+  {
+    "name": "Dr. Gero",
+    "id": "0480_00"
+  },
+  {
+    "name": "Babidi",
+    "id": "0490_00"
+  },
+  {
+    "name": "Dabura",
+    "id": "0500_00"
+  },
+  {
+    "name": "Frieza Force Soldier",
+    "id": "0540_00"
+  },
+  {
+    "name": "Broly (Z)",
+    "id": "0550_00"
+  },
+  {
+    "name": "Broly (Z) Super Saiyan",
+    "id": "0551_00"
+  },
+  {
+    "name": "Broly (Z) Legendary Super Saiyan",
+    "id": "0552_00"
+  },
+  {
+    "name": "Broly (Super)",
+    "id": "0553_00"
+  },
+  {
+    "name": "Broly (Super) Super Saiyan",
+    "id": "0554_00"
+  },
+  {
+    "name": "Broly (Super) Super Saiyan (Full Power)",
+    "id": "0555_00"
+  },
+  {
+    "name": "Super Garlic Jr.",
+    "id": "0561_00"
+  },
+  {
+    "name": "Dr. Wheelo",
+    "id": "0570_00"
+  },
+  {
+    "name": "Turles",
+    "id": "0580_00"
+  },
+  {
+    "name": "Lord Slug",
+    "id": "0590_00"
+  },
+  {
+    "name": "Lord Slug Giant Form",
+    "id": "0591_00"
+  },
+  {
+    "name": "Cooler",
+    "id": "0600_00"
+  },
+  {
+    "name": "Metal Cooler",
+    "id": "0600_10"
+  },
+  {
+    "name": "Cooler Final Form",
+    "id": "0601_00"
+  },
+  {
+    "name": "Android 13",
+    "id": "0620_00"
+  },
+  {
+    "name": "Fusion Android 13",
+    "id": "0621_00"
+  },
+  {
+    "name": "Bojack",
+    "id": "0630_00"
+  },
+  {
+    "name": "Full-Power Bojack",
+    "id": "0631_00"
+  },
+  {
+    "name": "Janemba",
+    "id": "0650_00"
+  },
+  {
+    "name": "Super Janemba",
+    "id": "0651_00"
+  },
+  {
+    "name": "Tapion",
+    "id": "0660_00"
+  },
+  {
+    "name": "Hirudegarn",
+    "id": "0670_00"
+  },
+  {
+    "name": "Baby Vegeta (GT)",
+    "id": "0680_00"
+  },
+  {
+    "name": "Super Baby 1 (GT)",
+    "id": "0680_01"
+  },
+  {
+    "name": "Super Baby 2 (GT)",
+    "id": "0680_02"
+  },
+  {
+    "name": "Great Ape Baby (GT)",
+    "id": "0681_00"
+  },
+  {
+    "name": "Syn Shenron (GT)",
+    "id": "0700_00"
+  },
+  {
+    "name": "Omega Shenron (GT)",
+    "id": "0700_01"
+  },
+  {
+    "name": "Spopovich",
+    "id": "0760_00"
+  },
+  {
+    "name": "Beerus",
+    "id": "0780_00"
+  },
+  {
+    "name": "Whis",
+    "id": "0790_00"
+  },
+  {
+    "name": "Goku Black",
+    "id": "0800_00"
+  },
+  {
+    "name": "Goku Black Super Saiyan Rosé",
+    "id": "0800_01"
+  },
+  {
+    "name": "Zamasu",
+    "id": "0810_00"
+  },
+  {
+    "name": "Fused Zamasu",
+    "id": "0810_01"
+  },
+  {
+    "name": "Fused Zamasu Half-Corrupted",
+    "id": "0811_00"
+  },
+  {
+    "name": "Hit",
+    "id": "0870_00"
+  },
+  {
+    "name": "Frost",
+    "id": "0881_00"
+  },
+  {
+    "name": "Cabba",
+    "id": "0890_00"
+  },
+  {
+    "name": "Cabba Super Saiyan",
+    "id": "0890_01"
+  },
+  {
+    "name": "Cabba Super Saiyan 2",
+    "id": "0890_02"
+  },
+  {
+    "name": "Caulifla",
+    "id": "0900_00"
+  },
+  {
+    "name": "Caulifla Super Saiyan 2",
+    "id": "0900_02"
+  },
+  {
+    "name": "Kale",
+    "id": "0910_00"
+  },
+  {
+    "name": "Kale Super Saiyan (Berserk)",
+    "id": "0911_00"
+  },
+  {
+    "name": "Kale Super Saiyan",
+    "id": "0912_00"
+  },
+  {
+    "name": "Kefla",
+    "id": "0920_00"
+  },
+  {
+    "name": "Kefla Super Saiyan",
+    "id": "0920_01"
+  },
+  {
+    "name": "Kefla Super Saiyan 2",
+    "id": "0920_02"
+  },
+  {
+    "name": "Jiren",
+    "id": "0930_00"
+  },
+  {
+    "name": "Jiren Full Power",
+    "id": "0931_00"
+  },
+  {
+    "name": "Toppo",
+    "id": "0940_00"
+  },
+  {
+    "name": "Toppo God of Destruction",
+    "id": "0941_00"
+  },
+  {
+    "name": "Dyspo",
+    "id": "0950_00"
+  },
+  {
+    "name": "Bergamo",
+    "id": "1190_00"
+  },
+  {
+    "name": "Ribrianne",
+    "id": "1321_00"
+  },
+  {
+    "name": "Kakunsa",
+    "id": "1331_00"
+  },
+  {
+    "name": "Roasie",
+    "id": "1341_00"
+  },
+  {
+    "name": "Anilaza",
+    "id": "1500_00"
+  },
+  {
+    "name": "Future Trunks (probably from ToP idk)",
+    "id": "2220_00"
+  },
+  {
+    "name": "Gohan Black",
+    "id": "2230_00"
+  },
+  {
+    "name": "Ultimate Gohan Black",
+    "id": "2230_01"
+  },
+  {
+    "name": "Gohan (Super Hero)",
+    "id": "3000_00"
+  },
+  {
+    "name": "Gohan (Super Hero), Super Saiyan",
+    "id": "3000_01"
+  },
+  {
+    "name": "Ultimate Gohan (Super Hero)",
+    "id": "3000_02"
+  },
+  {
+    "name": "Gohan Beast",
+    "id": "3000_03"
+  },
+  {
+    "name": "Piccolo (Super Hero)",
+    "id": "3010_00"
+  },
+  {
+    "name": "Piccolo (Super Hero), Power Awakening",
+    "id": "3010_01"
+  },
+  {
+    "name": "Orange Piccolo",
+    "id": "3011_00"
+  },
+  {
+    "name": "Orange Piccolo, Giant Form",
+    "id": "3012_00"
+  },
+  {
+    "name": "Gamma 1",
+    "id": "3020_00"
+  },
+  {
+    "name": "Gamma 2",
+    "id": "3030_00"
+  },
+  {
+    "name": "Cell Max",
+    "id": "3040_00"
+  },
+  {
+    "name": "Goku (Mini)",
+    "id": "3050_00"
+  },
+  {
+    "name": "Goku (Mini), Super Saiyan",
+    "id": "3050_01"
+  },
+  {
+    "name": "Goku (Mini), Super Saiyan 4",
+    "id": "3050_14"
+  },
+  {
+    "name": "Vegeta (Mini)",
+    "id": "3060_00"
+  },
+  {
+    "name": "Vegeta (Mini), Super Saiyan",
+    "id": "3060_01"
+  },
+  {
+    "name": "Vegeta (Mini), Super Saiyan 2",
+    "id": "3060_02"
+  },
+  {
+    "name": "Vegeta (Mini), Super Saiyan 3",
+    "id": "3060_03"
+  },
+  {
+    "name": "Glorio",
+    "id": "3070_00"
+  },
+  {
+    "name": "Third Eye Gomah",
+    "id": "3080_00"
+  },
+  {
+    "name": "Vegeta (DAIMA), Super Saiyan 3",
+    "id": "3100_03"
+  },
+  {
+    "name": "Majin Kuu",
+    "id": "3110_00"
+  },
+  {
+    "name": "Goku (DAIMA), Super Saiyan 4",
+    "id": "3120_04"
+  },
+  {
+    "name": "Panzy",
+    "id": "3130_00"
+  },
+  {
+    "name": "Majin Duu",
+    "id": "3140_00"
+  },
+  {
+    "name": "Giant Gomah",
+    "id": "3150_00"
+  },
+  {
+    "name": "Shallot",
+    "id": "3160_00"
+  },
+  {
+    "name": "Great Ape",
+    "id": "0003_51"
+  },
+  {
+    "name": "Self-Destruct Cell",
+    "id": "7001_00"
+  },
+  {
+    "name": "Kamikaze Ghost (Gotenks)",
+    "id": "7004_00"
+  },
+  {
+    "name": "Kamikaze Ghost (Buu)",
+    "id": "7005_00"
+  },
+  {
+    "name": "Super Shenron",
+    "id": "7006_00"
+  },
+  {
+    "name": "Pui Pui",
+    "id": "7008_00"
+  },
+  {
+    "name": "Yamu",
+    "id": "7010_00"
+  },
+  {
+    "name": "Super Ribrianne",
+    "id": "7012_00"
+  },
+  {
+    "name": "Zamasu Angel (ult)",
+    "id": "7013_00"
+  },
+  {
+    "name": "Lavender",
+    "id": "7014_00"
+  },
+  {
+    "name": "Basil",
+    "id": "7015_00"
+  },
+  {
+    "name": "Giru",
+    "id": "7017_00"
+  },
+  {
+    "name": "Wolf Fang Fist Wolf",
+    "id": "7018_00"
+  },
+  {
+    "name": "Fat Buu Wrap",
+    "id": "7027_00"
+  },
+  {
+    "name": "Cube???",
+    "id": "7043_00"
+  },
+  {
+    "name": "Dragon Radar",
+    "id": "7066_00"
+  },
+  {
+    "name": "Namek Frog",
+    "id": "7067_00"
+  },
+  {
+    "name": "Android 14/15 CPU & Battery",
+    "id": "7078_00"
+  },
+  {
+    "name": "Rock",
+    "id": "7083_00"
+  },
+  {
+    "name": "Dragon Balls",
+    "id": "7092_00"
+  },
+  {
+    "name": "Mafuba Jar",
+    "id": "7094_00"
+  },
+  {
+    "name": "Kadan",
+    "id": "7111_00"
+  },
+  {
+    "name": "Shenron",
+    "id": "8001_00"
+  },
+  {
+    "name": "Porunga",
+    "id": "8002_00"
+  },
+  {
+    "name": "Super Shenron",
+    "id": "8004_00"
+  },
+  {
+    "name": "Bulma",
+    "id": "8006_00"
+  },
+  {
+    "name": "Bulma (Super)",
+    "id": "8008_00"
+  },
+  {
+    "name": "Chi-Chi (Super)",
+    "id": "8011_00"
+  },
+  {
+    "name": "Kami (First Gen.)",
+    "id": "8014_00"
+  },
+  {
+    "name": "Announcer",
+    "id": "8022_00"
+  },
+  {
+    "name": "King Kai",
+    "id": "8023_00"
+  },
+  {
+    "name": "Dende (Kid)",
+    "id": "8026_00"
+  },
+  {
+    "name": "Dende (Youth)",
+    "id": "8027_00"
+  },
+  {
+    "name": "Namek Village Elder",
+    "id": "8028_00"
+  },
+  {
+    "name": "Elder Kai",
+    "id": "8030_00"
+  },
+  {
+    "name": "Zen-Oh",
+    "id": "8032_00"
+  },
+  {
+    "name": "Grand Minister",
+    "id": "8034_00"
+  },
+  {
+    "name": "Pilaf",
+    "id": "8036_00"
+  },
+  {
+    "name": "Shu",
+    "id": "8037_00"
+  },
+  {
+    "name": "Mai",
+    "id": "8038_00"
+  },
+  {
+    "name": "Oolong",
+    "id": "8039_00"
+  },
+  {
+    "name": "Supreme Kai Shin",
+    "id": "8046_00"
+  },
+  {
+    "name": "Belmod",
+    "id": "8057_00"
+  },
+  {
+    "name": "Videl (Super)",
+    "id": "8063_00"
+  },
+  {
+    "name": "Gohan (Raditz Saga)",
+    "id": "8077_00"
+  }
+]

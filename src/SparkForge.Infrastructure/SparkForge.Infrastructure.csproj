@@ -1,0 +1,46 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>SparkForge.Infrastructure</AssemblyName>
+    <GenerateAssemblyInfo>False</GenerateAssemblyInfo>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>annotations</Nullable>
+  </PropertyGroup>
+  <PropertyGroup>
+    <LangVersion>14.0</LangVersion>
+    <AllowUnsafeBlocks>True</AllowUnsafeBlocks>
+    <CheckForOverflowUnderflow>False</CheckForOverflowUnderflow>
+    <NoWarn>$(NoWarn);CS9193</NoWarn>
+  </PropertyGroup>
+  <PropertyGroup>
+    <RootNamespace />
+  </PropertyGroup>
+  <ItemGroup>
+    <None Remove="SparkForge.Templates.Audio.json" />
+    <None Remove="SparkForge.Templates.Costume_UI.json" />
+    <None Remove="SparkForge.Templates.Create_Clone_Character_-_Complete_Clone.json" />
+    <None Remove="SparkForge.Templates.Customize_Character.json" />
+    <None Remove="SparkForge.Templates.Experimental_HitOrMiss_RenameOverride_Template.json" />
+    <None Remove="SparkForge.Templates.Fusion_-_Reciprocal_SetTransformation.json" />
+    <None Remove="SparkForge.Templates.Personalize_Attack.json" />
+    <None Remove="SparkForge.Templates.Set_Additional_Blast.json" />
+    <None Remove="SparkForge.Templates.Transformation.json" />
+    <None Remove="SparkForge.Templates.Transformation_Chain.json" />
+    <None Remove="SparkForge.Data.BuiltInDonors.json" />
+    <None Remove="SparkForge.Data.VanillaCharacters.json" />
+    <EmbeddedResource Include="SparkForge.Templates.Audio.json" LogicalName="SparkForge.Templates.Audio.json" />
+    <EmbeddedResource Include="SparkForge.Templates.Costume_UI.json" LogicalName="SparkForge.Templates.Costume_UI.json" />
+    <EmbeddedResource Include="SparkForge.Templates.Create_Clone_Character_-_Complete_Clone.json" LogicalName="SparkForge.Templates.Create_Clone_Character_-_Complete_Clone.json" />
+    <EmbeddedResource Include="SparkForge.Templates.Customize_Character.json" LogicalName="SparkForge.Templates.Customize_Character.json" />
+    <EmbeddedResource Include="SparkForge.Templates.Experimental_HitOrMiss_RenameOverride_Template.json" LogicalName="SparkForge.Templates.Experimental_HitOrMiss_RenameOverride_Template.json" />
+    <EmbeddedResource Include="SparkForge.Templates.Fusion_-_Reciprocal_SetTransformation.json" LogicalName="SparkForge.Templates.Fusion_-_Reciprocal_SetTransformation.json" />
+    <EmbeddedResource Include="SparkForge.Templates.Personalize_Attack.json" LogicalName="SparkForge.Templates.Personalize_Attack.json" />
+    <EmbeddedResource Include="SparkForge.Templates.Set_Additional_Blast.json" LogicalName="SparkForge.Templates.Set_Additional_Blast.json" />
+    <EmbeddedResource Include="SparkForge.Templates.Transformation.json" LogicalName="SparkForge.Templates.Transformation.json" />
+    <EmbeddedResource Include="SparkForge.Templates.Transformation_Chain.json" LogicalName="SparkForge.Templates.Transformation_Chain.json" />
+    <EmbeddedResource Include="SparkForge.Data.BuiltInDonors.json" LogicalName="SparkForge.Data.BuiltInDonors.json" />
+    <EmbeddedResource Include="SparkForge.Data.VanillaCharacters.json" LogicalName="SparkForge.Data.VanillaCharacters.json" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\SparkForge.Core\SparkForge.Core.csproj" />
+  </ItemGroup>
+</Project>

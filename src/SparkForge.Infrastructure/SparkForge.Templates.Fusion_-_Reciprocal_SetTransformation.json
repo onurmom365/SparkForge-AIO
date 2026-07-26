@@ -1,0 +1,31 @@
+{
+  "ZeroSparkVersion": 1,
+  "INPUT_FUSION_GROUP": {
+    "SetTransformation(Character1ToFusion)": {
+      "TargetCharacterID": "INPUT_CHARACTER_1_ID",
+      "SupportCharacter": "INPUT_CHARACTER_2_ID",
+      "Panel": 2,
+      "SlotNumber": 0,
+      "SelectAnimationToCopy": 4,
+      "CopyPart1TransformationAnimationFrom": "INPUT_DONOR_1",
+      "CopyPart2TransformationAnimationFrom": "INPUT_DONOR_2",
+      "AnimationSlotToOverwrite": 3,
+      "ResultingCharacter": "INPUT_FUSION_RESULT_ID",
+      "ConsumeBlastStock": 2,
+      "HPRecovery": 10000.0
+    },
+    "SetTransformation(Character2ToFusion)": {
+      "TargetCharacterID": "INPUT_CHARACTER_2_ID",
+      "SupportCharacter": "INPUT_CHARACTER_1_ID",
+      "Panel": 2,
+      "SlotNumber": 0,
+      "SelectAnimationToCopy": 4,
+      "CopyPart1TransformationAnimationFrom": "INPUT_DONOR_1",
+      "CopyPart2TransformationAnimationFrom": "INPUT_DONOR_2",
+      "AnimationSlotToOverwrite": 3,
+      "ResultingCharacter": "INPUT_FUSION_RESULT_ID",
+      "ConsumeBlastStock": 2,
+      "HPRecovery": 10000.0
+    }
+  }
+}

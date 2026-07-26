@@ -1,0 +1,17 @@
+{
+  "ZeroSparkVersion": 1,
+  "INPUT_GROUP_NAME": {
+    "SetTransformation(INPUT_LABEL)": {
+      "TargetCharacterID": "INPUT_START_ID",
+      "SlotNumber": 0,
+      "Panel": 1,
+      "SelectAnimationToCopy": 0,
+      "CopyPart1TransformationAnimationFrom": "INPUT_DONOR_1",
+      "CopyPart2TransformationAnimationFrom": "INPUT_DONOR_2",
+      "AnimationSlotToOverwrite": 1,
+      "ResultingCharacter": "INPUT_RESULT_ID",
+      "ConsumeBlastStock": 1,
+      "HPRecovery": 0.0
+    }
+  }
+}

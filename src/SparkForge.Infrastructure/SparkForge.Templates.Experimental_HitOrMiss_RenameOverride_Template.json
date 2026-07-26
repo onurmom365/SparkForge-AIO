@@ -1,0 +1,12 @@
+{
+  "ZeroSparkVersion": 1,
+  "RenameOverride_EXPERIMENTAL_HIT_OR_MISS": {
+    "CreateCharacter(RenameOverride_INPUT_HERE)": {
+      "NewCharacterID": "INPUT_CHARACTER_ID_HERE",
+      "BaseCharacterID": "INPUT_SAME_CHARACTER_ID_HERE",
+      "Name": "INPUT_NEW_DISPLAY_NAME_HERE",
+      "FormName": "INPUT_NEW_FORM_NAME_OR_LEAVE_BLANK",
+      "UseShortNameForCopy": false
+    }
+  }
+}

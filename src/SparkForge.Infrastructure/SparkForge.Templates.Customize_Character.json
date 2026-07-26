@@ -1,0 +1,31 @@
+{
+  "ZeroSparkVersion": 1,
+  "INPUT_GROUP_NAME": {
+    "CustomizeCharacter": {
+      "TargetCharacterID": "INPUT_TARGET_ID",
+      "AuraFX": "INPUT_ID",
+      "IntroAnimation": "INPUT_ID",
+      "ChargeAnimation": "INPUT_ID",
+      "IdleMovement": "INPUT_ID",
+      "KaiokenAura": "INPUT_ID",
+      "NumericStats": "INPUT_ID",
+      "SquareCombo": "INPUT_ID",
+      "KiBlastAnimation": "INPUT_ID",
+      "HoldSquareAttack": "INPUT_ID",
+      "FollowUpAttack": "INPUT_ID",
+      "Throw": "INPUT_ID",
+      "Skill1": "INPUT_ID",
+      "Skill2": "INPUT_ID",
+      "Blast1": "INPUT_ID",
+      "Blast2": "INPUT_ID",
+      "Ultimate": "INPUT_ID",
+      "WinAnimation": "INPUT_ID",
+      "BattleAlwaysAuraKey": "",
+      "AlwaysAuraKey": "",
+      "GetBlast2ForBlast1": false,
+      "GetUltimateForBlast1": false,
+      "GetBlast1ForBlast2": false,
+      "GetUltimateForBlast2": false
+    }
+  }
+}

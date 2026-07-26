@@ -1,0 +1,24 @@
+{
+  "ZeroSparkVersion": 1,
+  "INPUT_GROUP_NAME": {
+    "SetCostume": {
+      "TargetCharacterID": "INPUT_TARGET_ID",
+      "AddAsNewItem": true,
+      "AddInEmptySlot": true,
+      "SortID": 0,
+      "UnlockType": "Default",
+      "IconPath": "INPUT_ICON_PATH",
+      "BPCHRPath": "INPUT_BPCHR_PATH",
+      "OutfitDescription": "null"
+    },
+    "SetUIData": {
+      "TargetCharacterID": "INPUT_TARGET_ID",
+      "FaceChip1P": "INPUT_FACE_P1_PATH",
+      "FaceChipCharacterSelect1P": "INPUT_CSS_P1_PATH",
+      "FaceChip2P": "INPUT_FACE_P2_PATH",
+      "FaceChipCharacterSelect2P": "INPUT_CSS_P2_PATH",
+      "FaceChipTransformation": "INPUT_TRANSFORM_ICON_PATH",
+      "CharacterSelectAnimation": "INPUT_ANIMATION_ID"
+    }
+  }
+}

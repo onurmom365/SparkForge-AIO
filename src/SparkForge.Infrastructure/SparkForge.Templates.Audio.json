@@ -1,0 +1,11 @@
+{
+  "ZeroSparkVersion": 1,
+  "INPUT_GROUP_NAME": {
+    "SetAudioFiles": {
+      "TargetCharacterID": "INPUT_TARGET_ID",
+      "English": "INPUT_ENGLISH_ACB_PATH",
+      "Japanese": "INPUT_JAPANESE_ACB_PATH",
+      "SFX": "INPUT_SFX_ACB_PATH"
+    }
+  }
+}

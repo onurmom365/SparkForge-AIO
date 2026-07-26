@@ -1,0 +1,52 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Window x:Class="SparkForge.App.QuickBuildExportDialog" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="Export Quick Build" Icon="Assets/SparkForgeApp.ico" Width="760" Height="610" MinWidth="620" MinHeight="480" WindowStartupLocation="CenterOwner" AutomationProperties.Name="Quick Build export dialog" xmlns:app="clr-namespace:SparkForge.App;assembly=SparkForge.App">
+  <FrameworkElement.Resources>
+    <ResourceDictionary>
+      <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+    </ResourceDictionary>
+  </FrameworkElement.Resources>
+  <ScrollViewer VerticalScrollBarVisibility="Auto">
+    <StackPanel Margin="16">
+      <TextBlock Style="{DynamicResource PageTitleStyle}" Text="Export Quick Build" />
+      <TextBlock Style="{DynamicResource PageIntroStyle}" Text="Choose a complete Unverum package, existing JSON merge, standalone JSON, Direct ZeroSpark destination, or custom folder." />
+      <Grid>
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="190" />
+          <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+        <Grid.RowDefinitions>
+          <RowDefinition Height="Auto" />
+          <RowDefinition Height="Auto" />
+          <RowDefinition Height="Auto" />
+          <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <TextBlock VerticalAlignment="Center" Text="Destination type" />
+        <ComboBox Grid.Column="1" ItemsSource="{Binding ExportKinds}" SelectedItem="{Binding ExportKind}" />
+        <TextBlock Grid.Row="1" VerticalAlignment="Center" Text="Package name" />
+        <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding ExportPackageName}" />
+        <TextBlock Grid.Row="2" VerticalAlignment="Center" Text="JSON filename" />
+        <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding ExportJsonName}" />
+        <TextBlock Grid.Row="3" VerticalAlignment="Center" Text="Exact destination" />
+        <DockPanel Grid.Row="3" Grid.Column="1">
+          <Button DockPanel.Dock="Right" Content="Browse" Command="{Binding BrowseExportCommand}" />
+          <TextBox Text="{Binding ExportDestination}" />
+        </DockPanel>
+      </Grid>
+      <Border Margin="3,8" Padding="10" Style="{DynamicResource CardBorderStyle}">
+        <TextBlock TextWrapping="Wrap" Text="{Binding ExportExplanation}" />
+      </Border>
+      <CheckBox Content="Optionally register in JsonFiles.json after the generated JSON is verified" IsChecked="{Binding RegisterDirectJson}" Visibility="{Binding IsDirectExport, Converter={StaticResource BoolToVisibility}}" />
+      <GroupBox Margin="0,12" Header="Preview and verification status">
+        <StackPanel Margin="8">
+          <TextBlock TextWrapping="Wrap" Text="{Binding Status}" />
+          <TextBox Height="210" Margin="0,8,0,0" IsReadOnly="True" AcceptsReturn="True" FontFamily="Consolas" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" Text="{Binding PreviewText, Mode=OneWay}" />
+        </StackPanel>
+      </GroupBox>
+      <WrapPanel HorizontalAlignment="Right">
+        <Button IsCancel="True" Content="Close" />
+        <Button Content="Preview exact operations" Command="{Binding PreviewExportCommand}" />
+        <Button Padding="24,9" FontSize="16" FontWeight="SemiBold" Content="Export" Command="{Binding ExportCommand}" />
+      </WrapPanel>
+    </StackPanel>
+  </ScrollViewer>
+</Window>

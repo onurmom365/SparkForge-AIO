@@ -1,15 +1,12 @@
 # SparkForge AIO
 
-SparkForge AIO is a visual Windows toolkit for creating, editing,
-diagnosing, and packaging ZeroSpark JSON mods for
-DRAGON BALL: Sparking! ZERO.
+SparkForge AIO is a visual Windows toolkit for creating, editing, diagnosing, and packaging ZeroSpark JSON mods for Dragon Ball: Sparking! ZERO.
 
 ## Native experimental release
 
 The native C#/.NET version is currently an experimental public preview.
 
-The established Python version remains available on GameBanana while the
-native version receives additional public testing and interface refinement.
+The established Python version remains available on GameBanana while the native version receives additional public testing and interface refinement.
 
 ## Download
 
@@ -17,8 +14,7 @@ Open the repository's **Releases** page and download:
 
 `SparkForge-AIO-Native-Experimental-win-x64.zip`
 
-Do not download the automatically generated “Source code” archives.
-Those contain repository contents, not the compiled Windows application.
+Do not download the automatically generated “Source code” archives. Those contain repository contents, not the compiled Windows application.
 
 ## Installation
 
@@ -27,25 +23,20 @@ Those contain repository contents, not the compiled Windows application.
 3. Keep all included files and folders together.
 4. Run `SparkForge.App.exe`.
 
-Python and a separate .NET installation are not required for the
-self-contained Windows x64 build.
+Python and a separate .NET installation are not required for the self-contained Windows x64 build.
 
 ## Requirements
 
 For generated changes to work in game, users need:
 
-- DRAGON BALL: Sparking! ZERO
+- Dragon Ball: Sparking! ZERO
 - A compatible current ZeroSpark / Sparking ZERO Mod Loader setup
 
-Optional tools such as CSS Organizer, DP Editor, Character Renderer, and
-Unverum provide additional functionality but are not required for every
-SparkForge workflow.
+Optional tools such as CSS Organizer, DP Editor, Character Renderer, and Unverum provide additional functionality but are not required for every SparkForge workflow.
 
 ## Experimental warning
 
-This release can create valid ZeroSpark JSON, but valid JSON does not
-guarantee that the game has every required model, animation, audio file,
-DLC character, dependency, or custom mod asset.
+This release can create valid ZeroSpark JSON, but valid JSON does not guarantee that the game has every required model, animation, audio file, DLC character, dependency, or custom mod asset.
 
 Back up existing files and test generated changes in game.
 
@@ -53,14 +44,36 @@ Back up existing files and test generated changes in game.
 
 Confirmed working during current testing includes:
 
-- Additional attack capsules
-- Character-select animation borrowing
-- Battle-intro animation borrowing
-- Character cloning and customization
-- Transformations and reciprocal fusions
-- Existing JSON editing
-- Unverum and Direct ZeroSpark output
-- Conflict and diagnostic tools
+- additional attack capsules;
+- character-select animation borrowing;
+- battle-intro animation borrowing;
+- character cloning and customization;
+- transformations and reciprocal fusions;
+- existing JSON editing;
+- Unverum and Direct ZeroSpark output; and
+- conflict and diagnostic tools.
 
-Some advanced combinations remain dependent on the installed mods,
-assets, donors, and loader version.
+Some advanced combinations remain dependent on the installed mods, assets, donors, and loader version.
+
+## Source recovery
+
+The current source tree was recovered from the published `1.0.0-rc.2` native preview after the original local development checkout was lost. Recovery evidence, limitations, and the immutable release manifest are documented under [`docs/recovery`](docs/recovery).
+
+The published rc.2 binary remains the behavioral reference until the replacement regression suite is complete.
+
+## Development build
+
+Requirements:
+
+- Windows
+- .NET SDK 10.0.302 or a compatible .NET 10 patch SDK
+
+```powershell
+dotnet restore SparkForge.sln
+dotnet build SparkForge.sln -c Release --no-restore
+dotnet run --project tests/SparkForge.RecoveryTests/SparkForge.RecoveryTests.csproj -c Release --no-restore
+```
+
+The application project is `src/SparkForge.App/SparkForge.App.csproj`.
+
+Build output, private settings, logs, temporary files, test results, and recovery tooling are not versioned. Development and tests must not write to a live game installation or installed mod unless the user selects and explicitly confirms that workflow.
