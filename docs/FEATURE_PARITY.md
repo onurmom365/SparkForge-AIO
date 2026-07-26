@@ -20,14 +20,16 @@ The recovered source contains the complete native rc.2 user-facing surface:
 
 ## Approved post-recovery work
 
-The next implementation batch should address the already reported usability defects without broadening into unrelated redesign:
+The first post-recovery release-polish batch now addresses these reported usability defects:
 
-- pin and clearly display the chain root/source;
-- separate “new route” state from “selected route” editing;
-- show explicit apply/save/donor feedback;
-- improve branch visualization with character portraits;
-- make panel/slot conflicts proactive and recommend only slots 0–3;
-- fix default export-name collision/overwrite behavior;
-- expand Customize Character move/animation donor coverage;
-- finish dark-theme hover/selection contrast.
+- the chain start is pinned and displayed independently from the source of the next route;
+- creating a new route, opening an existing route, continuing from a result, and starting a new branch are explicit states;
+- node and edge selection synchronize the route controls, while duplicate connections open the existing route instead of adding another;
+- route edits and donor application report visible status in the route editor;
+- a compact portrait strip identifies every character in the chain;
+- duplicate branch panel/slot coordinates are blocking errors, and recommendations combine indexed and in-draft occupancy while remaining limited to slots 0–3;
+- existing package JSON replacement is offered only after explicit confirmation and preserves `mod.json` and all other package files;
+- Customize Character exposes the documented intro/select animation, Skill 1/2, Blast 1/2, Ultimate, and cross-slot substitution fields as sparse choices;
+- text now inherits selected/hovered control foregrounds, and button, combo item, and tab states use theme-aware contrast.
 
+The broader visual redesign and a portrait rendered inside every graph node remain separate follow-up work.

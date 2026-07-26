@@ -24,6 +24,8 @@ var tests = new (string Name, Func<Task> Run)[]
     ("Graph import preserves slot four without silent correction", TestGraphImportPreservesSlotFour),
     ("Graph validation labels imported slot four unsupported", TestGraphValidation),
     ("Graph generation preserves untouched imported slot four", TestGraphGenerationPreservesSlotFour),
+    ("Draft graph slot collisions block export", TestDraftGraphSlotConflict),
+    ("Exact Unverum JSON replacement requires explicit approval", TestApprovedPackageJsonUpdate),
     ("Semantic JSON comparison ignores object instance identity", TestSemanticComparison)
 };
 
@@ -211,12 +213,75 @@ static Task TestGraphGenerationPreservesSlotFour()
     return Task.CompletedTask;
 }
 
+static Task TestDraftGraphSlotConflict()
+{
+    var documents = new JsonDocumentService();
+    var service = new TransformationGraphService(documents);
+    var graph = service.Create();
+    service.AddNode(graph, Character("0000_00", "Start"));
+    service.AddNode(graph, Character("0000_01", "Branch A"));
+    service.AddNode(graph, Character("0000_02", "Branch B"));
+    service.Connect(graph, "0000_00", "0000_01");
+    service.Connect(graph, "0000_00", "0000_02");
+
+    var findings = service.Validate(graph);
+    Assert(findings.Any(item => item.Code == "GRAPH_SLOT_CONFLICT" && item.Severity == FindingSeverity.Error),
+        "Two branches sharing Panel 0 / Slot 0 were not treated as a blocking conflict.");
+    Assert(!service.Generate(graph).IsValid, "A conflicting draft graph was allowed to export.");
+    return Task.CompletedTask;
+}
+
+static Task TestApprovedPackageJsonUpdate()
+{
+    var root = Path.Combine(Path.GetTempPath(), "SparkForge-RecoveryTests", Guid.NewGuid().ToString("N"));
+    Directory.CreateDirectory(root);
+    try
+    {
+        var packageRoot = Path.Combine(root, "ExistingPackage");
+        Directory.CreateDirectory(packageRoot);
+        File.WriteAllText(Path.Combine(packageRoot, "mod.json"), """{"name":"ExistingPackage","version":"1.0.0"}""");
+        File.WriteAllText(Path.Combine(packageRoot, "Existing.json"), """{"ZeroSparkVersion":1}""");
+
+        var settings = new SparkForge.Core.Settings.SparkForgeSettings { UnverumModsRoot = root };
+        var routing = new PackageRoutingService(settings, new PackageNamePolicy());
+        var profile = routing.CreateProfiles(settings).Single(item => item.Mode == PackageOutputMode.Unverum);
+        var rejected = routing.BuildPreview(new PackageCreationRequest(
+            "ExistingPackage",
+            PackageOutputMode.Unverum,
+            profile,
+            "Existing.json",
+            root,
+            PackageStarterSource.Empty,
+            OverwritePolicy: PackageOverwritePolicy.Reject,
+            OpenProjectAutomatically: false));
+        Assert(!rejected.IsValid, "An existing package JSON was accepted without approval.");
+
+        var approved = routing.BuildPreview(rejected.Request with { OverwritePolicy = PackageOverwritePolicy.ReplaceJsonOnly });
+        Assert(approved.IsValid, "Explicit approval did not allow the exact package JSON update.");
+        Assert(approved.Operations.Any(item => item.Contains("Preserve existing package manifest", StringComparison.Ordinal)),
+            "The approved update does not state that package files are preserved.");
+    }
+    finally
+    {
+        if (Directory.Exists(root))
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+    return Task.CompletedTask;
+}
+
 static Task TestSemanticComparison()
 {
     var left = JsonNode.Parse("""{"a":1,"b":{"c":true}}""");
     var right = JsonNode.Parse("""{"a":1,"b":{"c":true}}""");
     Assert(JsonSemanticComparer.AreEquivalent(left, right), "Equivalent JSON nodes were not recognized.");
     return Task.CompletedTask;
+}
+
+static CharacterRecord Character(string id, string name)
+{
+    return new CharacterRecord(id, name, null, null, CharacterSource.Manual);
 }
 
 static SlotRecommendationRequest Request(int slot)

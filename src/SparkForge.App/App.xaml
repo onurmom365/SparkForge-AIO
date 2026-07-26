@@ -25,7 +25,8 @@
         <Setter Property="Foreground" Value="{DynamicResource SparkTextBrush}" />
       </Style>
       <Style x:Key="{x:Type TextBlock}" TargetType="{x:Type TextBlock}">
-        <Setter Property="Foreground" Value="{DynamicResource SparkTextBrush}" />
+        <!-- Foreground intentionally inherits from the containing control so
+             selected and hovered rows keep readable theme-specific text. -->
       </Style>
       <Style x:Key="{x:Type Button}" TargetType="{x:Type Button}">
         <Setter Property="Padding" Value="12,6" />
@@ -38,6 +39,14 @@
           <Trigger Property="UIElement.IsMouseOver" Value="True">
             <Setter Property="Foreground" Value="{DynamicResource SparkSelectionTextBrush}" />
             <Setter Property="Background" Value="{DynamicResource SparkSelectionBrush}" />
+          </Trigger>
+          <Trigger Property="ButtonBase.IsPressed" Value="True">
+            <Setter Property="Foreground" Value="{DynamicResource SparkSelectionTextBrush}" />
+            <Setter Property="Background" Value="{DynamicResource SparkSelectionBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource SparkAccentBrush}" />
+          </Trigger>
+          <Trigger Property="UIElement.IsKeyboardFocused" Value="True">
+            <Setter Property="BorderBrush" Value="{DynamicResource SparkAccentBrush}" />
           </Trigger>
           <Trigger Property="IsEnabled" Value="False">
             <Setter Property="Foreground" Value="{DynamicResource SparkDisabledTextBrush}" />
@@ -148,7 +157,7 @@
             <Setter Property="Background" Value="{DynamicResource SparkSelectionBrush}" />
             <Setter Property="Foreground" Value="{DynamicResource SparkSelectionTextBrush}" />
           </Trigger>
-          <Trigger Property="ListBoxItem.IsSelected" Value="True">
+          <Trigger Property="IsSelected" Value="True">
             <Setter Property="Background" Value="{DynamicResource SparkSelectionBrush}" />
             <Setter Property="Foreground" Value="{DynamicResource SparkSelectionTextBrush}" />
           </Trigger>
@@ -220,6 +229,16 @@
       <Style x:Key="{x:Type TabItem}" TargetType="{x:Type TabItem}">
         <Setter Property="Foreground" Value="{DynamicResource SparkTextBrush}" />
         <Setter Property="Background" Value="{DynamicResource SparkSubtleBrush}" />
+        <Style.Triggers>
+          <Trigger Property="UIElement.IsMouseOver" Value="True">
+            <Setter Property="Foreground" Value="{DynamicResource SparkSelectionTextBrush}" />
+            <Setter Property="Background" Value="{DynamicResource SparkSelectionBrush}" />
+          </Trigger>
+          <Trigger Property="IsSelected" Value="True">
+            <Setter Property="Foreground" Value="{DynamicResource SparkInputTextBrush}" />
+            <Setter Property="Background" Value="{DynamicResource SparkInputBrush}" />
+          </Trigger>
+        </Style.Triggers>
       </Style>
       <Style x:Key="{x:Type CheckBox}" TargetType="{x:Type CheckBox}">
         <Setter Property="Foreground" Value="{DynamicResource SparkTextBrush}" />

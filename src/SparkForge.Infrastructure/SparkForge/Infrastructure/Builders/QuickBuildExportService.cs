@@ -71,7 +71,17 @@ public sealed class QuickBuildExportService : IQuickBuildExportService
                 case QuickBuildExportKind.UnverumPackage:
                     {
                         PackageOutputProfile selectedOutputProfile = routing.CreateProfiles(request.Settings).Single((PackageOutputProfile item) => item.Mode == PackageOutputMode.Unverum);
-                        PackageCreationRequest request2 = new PackageCreationRequest(request.PackageName, PackageOutputMode.Unverum, selectedOutputProfile, fileName, request.Destination, PackageStarterSource.Empty, RegisterWithJsonFiles: false, PackageOverwritePolicy.Reject, AllowExistingEmptyPackageFolder: false, OpenProjectAutomatically: false);
+                        PackageCreationRequest request2 = new PackageCreationRequest(
+                            request.PackageName,
+                            PackageOutputMode.Unverum,
+                            selectedOutputProfile,
+                            fileName,
+                            request.Destination,
+                            PackageStarterSource.Empty,
+                            RegisterWithJsonFiles: false,
+                            request.ConfirmOverwriteExisting ? PackageOverwritePolicy.ReplaceJsonOnly : PackageOverwritePolicy.Reject,
+                            AllowExistingEmptyPackageFolder: false,
+                            OpenProjectAutomatically: false);
                         packagePreview = await packages.PreviewAsync(request2, cancellationToken).ConfigureAwait(continueOnCapturedContext: false);
                         jsonPath = packagePreview.ProposedJsonPath;
                         warnings.AddRange(packagePreview.Warnings);
@@ -222,6 +232,33 @@ public sealed class QuickBuildExportService : IQuickBuildExportService
             if ((object)confirmedPreview.PackagePreview == null)
             {
                 return Failed("The Unverum package preview is missing.", confirmedPreview.Warnings);
+            }
+            if (confirmedPreview.Request.ConfirmOverwriteExisting)
+            {
+                JsonWriteResult replacement = await writer.WriteAsync(
+                    new JsonWriteRequest(
+                        confirmedPreview.JsonDestinationPath,
+                        confirmedPreview.MergedDocument,
+                        confirmedPreview.RequiredEntries,
+                        confirmedPreview.Warnings,
+                        AllowVerifiedEmptyShell: false,
+                        CreateBackup: false),
+                    cancellationToken).ConfigureAwait(continueOnCapturedContext: false);
+                if (!replacement.Success)
+                {
+                    return Failed("The approved package JSON update failed without reporting success: " + replacement.ErrorDetails?.Message, confirmedPreview.Warnings, confirmedPreview.JsonDestinationPath, replacement.BackupPath);
+                }
+                session.MarkExported();
+                return new QuickBuildExportResult(
+                    Success: true,
+                    PartialSuccess: false,
+                    "The existing Unverum package JSON was updated and verified. Its mod.json and all other package files were preserved.",
+                    replacement.Destination,
+                    confirmedPreview.PackagePreview.ProposedPackageRoot,
+                    confirmedPreview.PackagePreview.ProposedModJsonPath,
+                    replacement.BackupPath,
+                    null,
+                    confirmedPreview.Warnings);
             }
             PackageCreationResult package = await packages.CreateAsync(confirmedPreview.PackagePreview.Request, confirmedPreview.PackagePreview, confirmedPreview.Request.ConfirmLiveWrite, cancellationToken).ConfigureAwait(continueOnCapturedContext: false);
             if (!package.PackageCreated || package.JsonPath == null)

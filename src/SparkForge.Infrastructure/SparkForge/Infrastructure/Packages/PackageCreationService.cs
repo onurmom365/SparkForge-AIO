@@ -172,13 +172,27 @@ public sealed class PackageCreationService : IPackageCreationService
             }
             if (currentPreview.ProposedPackageRoot != null)
             {
-                if (currentPreview.CollisionState == PackageCollisionState.ExistingEmptyPackageFolder)
+                if (request.OverwritePolicy == PackageOverwritePolicy.ReplaceJsonOnly && fileSystem.FileExists(currentPreview.ProposedJsonPath))
                 {
-                    fileSystem.DeleteDirectory(currentPreview.ProposedPackageRoot, recursive: false);
-                    removedExistingEmptyFolder = true;
+                    JsonWriteResult replacement = await zeroSparkWriter.WriteAsync(
+                        new JsonWriteRequest(currentPreview.ProposedJsonPath, template.Document, template.RequiredEntries, template.PlaceholderWarnings, template.RequiredEntries.Count == 0, CreateBackup: false),
+                        cancellationToken).ConfigureAwait(continueOnCapturedContext: false);
+                    if (!replacement.Success)
+                    {
+                        throw new IOException(replacement.ErrorDetails?.Message ?? "The approved package JSON replacement failed.");
+                    }
+                    TryDeleteStaging(stagingPath);
                 }
-                fileSystem.MoveDirectory(stagingPath, currentPreview.ProposedPackageRoot);
-                committedPaths.Add(currentPreview.ProposedPackageRoot);
+                else
+                {
+                    if (currentPreview.CollisionState == PackageCollisionState.ExistingEmptyPackageFolder)
+                    {
+                        fileSystem.DeleteDirectory(currentPreview.ProposedPackageRoot, recursive: false);
+                        removedExistingEmptyFolder = true;
+                    }
+                    fileSystem.MoveDirectory(stagingPath, currentPreview.ProposedPackageRoot);
+                    committedPaths.Add(currentPreview.ProposedPackageRoot);
+                }
             }
             else
             {

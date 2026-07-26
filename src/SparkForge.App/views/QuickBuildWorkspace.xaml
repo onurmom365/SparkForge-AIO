@@ -36,6 +36,41 @@
           </StackPanel>
         </Border>
       </DataTemplate>
+      <DataTemplate x:Key="CompactCharacterCardTemplate">
+        <Border Width="190" MinHeight="82" Margin="3" Padding="7" Style="{DynamicResource CardBorderStyle}">
+          <Grid>
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="62" />
+              <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Border Width="56" Height="66" Background="{DynamicResource SparkSubtleBrush}" CornerRadius="4">
+              <Grid>
+                <Image Stretch="Uniform" Source="{Binding PortraitPath}" />
+                <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="20" FontWeight="Bold" Text="{Binding FallbackInitials}">
+                  <FrameworkElement.Style>
+                    <Style TargetType="{x:Type TextBlock}">
+                      <Setter Property="Visibility" Value="Collapsed" />
+                      <Style.Triggers>
+                        <DataTrigger Value="" Binding="{Binding PortraitPath}">
+                          <Setter Property="Visibility" Value="Visible" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding PortraitPath}" Value="{x:Null}">
+                          <Setter Property="Visibility" Value="Visible" />
+                        </DataTrigger>
+                      </Style.Triggers>
+                    </Style>
+                  </FrameworkElement.Style>
+                </TextBlock>
+              </Grid>
+            </Border>
+            <StackPanel Grid.Column="1" Margin="7,0,0,0" VerticalAlignment="Center">
+              <TextBlock FontSize="11" Foreground="{DynamicResource SparkMutedBrush}" Text="{Binding Role}" />
+              <TextBlock FontWeight="SemiBold" TextWrapping="Wrap" MaxHeight="36" Text="{Binding Character.Name}" />
+              <TextBlock FontFamily="Consolas" FontSize="10" TextTrimming="CharacterEllipsis" Text="{Binding Character.Id}" />
+            </StackPanel>
+          </Grid>
+        </Border>
+      </DataTemplate>
       <DataTemplate x:Key="DonorPresetTemplate">
         <StackPanel MinWidth="260" Margin="3">
           <TextBlock FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding Name}" />
@@ -156,8 +191,8 @@
         </Border>
         <Border Style="{StaticResource TaskPanelStyle}" AutomationProperties.Name="Customize Character task view" Visibility="{Binding IsCustomize, Converter={StaticResource BoolToVisibility}}">
           <StackPanel>
-            <TextBlock FontSize="19" FontWeight="SemiBold" Text="Character animation customization" />
-            <TextBlock Margin="0,2,0,10" Foreground="{DynamicResource SparkMutedBrush}" Text="Choose the character to change, then choose either animation donor or both. This focused task writes only the documented IntroAnimation and CharacterSelectAnimation fields." TextWrapping="Wrap" />
+            <TextBlock FontSize="19" FontWeight="SemiBold" Text="Character customization" />
+            <TextBlock Margin="0,2,0,10" Foreground="{DynamicResource SparkMutedBrush}" Text="Choose the character to change, then add only the animation and move donors you want. Unselected fields are omitted." TextWrapping="Wrap" />
             <StackPanel Width="300" HorizontalAlignment="Left">
               <ContentControl ContentTemplate="{StaticResource CharacterCardTemplate}" Content="{Binding PrimaryCard}" />
               <Button CommandParameter="Primary" Content="Choose character to customize" Command="{Binding PickCharacterCommand}" />
@@ -170,19 +205,103 @@
               <GroupBox Header="Intro / battle entrance animation" Margin="0,0,5,0">
                 <StackPanel Margin="8">
                   <ContentControl ContentTemplate="{StaticResource CharacterCardTemplate}" Content="{Binding IntroAnimationCard}" />
-                  <Button CommandParameter="IntroAnimation" Content="Choose intro animation donor" Command="{Binding PickCharacterCommand}" />
+                  <WrapPanel>
+                    <Button CommandParameter="IntroAnimation" Content="Choose intro animation donor" Command="{Binding PickCharacterCommand}" />
+                    <Button CommandParameter="IntroAnimation" Content="Clear" Command="{Binding ClearCustomizeDonorCommand}" />
+                  </WrapPanel>
                   <TextBlock Style="{StaticResource FieldHelpStyle}" Text="Writes CustomizeCharacter.IntroAnimation using the selected donor character ID." TextWrapping="Wrap" />
                 </StackPanel>
               </GroupBox>
               <GroupBox Grid.Column="1" Header="Character-select screen animation" Margin="5,0,0,0">
                 <StackPanel Margin="8">
                   <ContentControl ContentTemplate="{StaticResource CharacterCardTemplate}" Content="{Binding CharacterSelectAnimationCard}" />
-                  <Button CommandParameter="CharacterSelectAnimation" Content="Choose select-screen animation donor" Command="{Binding PickCharacterCommand}" />
+                  <WrapPanel>
+                    <Button CommandParameter="CharacterSelectAnimation" Content="Choose select-screen animation donor" Command="{Binding PickCharacterCommand}" />
+                    <Button CommandParameter="CharacterSelectAnimation" Content="Clear" Command="{Binding ClearCustomizeDonorCommand}" />
+                  </WrapPanel>
                   <TextBlock Style="{StaticResource FieldHelpStyle}" Text="Writes SetUIData.CharacterSelectAnimation using the selected donor character ID." TextWrapping="Wrap" />
                 </StackPanel>
               </GroupBox>
             </Grid>
-            <TextBlock Margin="0,8,0,0" Foreground="{DynamicResource SparkMutedBrush}" Text="This screen never substitutes Blast1, move, or stat fields. Aura-only changes have their own focused task; the complete CustomizeCharacter schema remains available in Advanced Action Builder." TextWrapping="Wrap" />
+            <Border Margin="0,10,0,4" Padding="9" Background="{DynamicResource SparkSubtleBrush}" CornerRadius="5">
+              <TextBlock FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding CustomizeSelectionSummary}" />
+            </Border>
+            <GroupBox Margin="0,6,0,0" Header="Move donors">
+              <StackPanel Margin="8">
+                <TextBlock Style="{StaticResource FieldHelpStyle}" Text="Each row copies that move slot from the selected donor character. These are CustomizeCharacter fields; they do not create a new character." />
+                <Grid>
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="120" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                  </Grid.ColumnDefinitions>
+                  <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                  </Grid.RowDefinitions>
+                  <TextBlock Margin="3" VerticalAlignment="Center" FontWeight="SemiBold" Text="Skill 1" />
+                  <StackPanel Grid.Column="1" Margin="3">
+                    <TextBlock Text="{Binding Skill1Donor.Name, TargetNullValue=Not selected}" />
+                    <TextBlock FontFamily="Consolas" FontSize="11" Text="{Binding Skill1Donor.Id}" />
+                  </StackPanel>
+                  <WrapPanel Grid.Column="2">
+                    <Button CommandParameter="Skill1Donor" Content="Choose" Command="{Binding PickCharacterCommand}" />
+                    <Button CommandParameter="Skill1Donor" Content="Clear" Command="{Binding ClearCustomizeDonorCommand}" />
+                  </WrapPanel>
+                  <TextBlock Grid.Row="1" Margin="3" VerticalAlignment="Center" FontWeight="SemiBold" Text="Skill 2" />
+                  <StackPanel Grid.Row="1" Grid.Column="1" Margin="3">
+                    <TextBlock Text="{Binding Skill2Donor.Name, TargetNullValue=Not selected}" />
+                    <TextBlock FontFamily="Consolas" FontSize="11" Text="{Binding Skill2Donor.Id}" />
+                  </StackPanel>
+                  <WrapPanel Grid.Row="1" Grid.Column="2">
+                    <Button CommandParameter="Skill2Donor" Content="Choose" Command="{Binding PickCharacterCommand}" />
+                    <Button CommandParameter="Skill2Donor" Content="Clear" Command="{Binding ClearCustomizeDonorCommand}" />
+                  </WrapPanel>
+                  <TextBlock Grid.Row="2" Margin="3" VerticalAlignment="Center" FontWeight="SemiBold" Text="Blast 1" />
+                  <StackPanel Grid.Row="2" Grid.Column="1" Margin="3">
+                    <TextBlock Text="{Binding Blast1Donor.Name, TargetNullValue=Not selected}" />
+                    <TextBlock FontFamily="Consolas" FontSize="11" Text="{Binding Blast1Donor.Id}" />
+                  </StackPanel>
+                  <WrapPanel Grid.Row="2" Grid.Column="2">
+                    <Button CommandParameter="Blast1Donor" Content="Choose" Command="{Binding PickCharacterCommand}" />
+                    <Button CommandParameter="Blast1Donor" Content="Clear" Command="{Binding ClearCustomizeDonorCommand}" />
+                  </WrapPanel>
+                  <TextBlock Grid.Row="3" Margin="3" VerticalAlignment="Center" FontWeight="SemiBold" Text="Blast 2" />
+                  <StackPanel Grid.Row="3" Grid.Column="1" Margin="3">
+                    <TextBlock Text="{Binding Blast2Donor.Name, TargetNullValue=Not selected}" />
+                    <TextBlock FontFamily="Consolas" FontSize="11" Text="{Binding Blast2Donor.Id}" />
+                  </StackPanel>
+                  <WrapPanel Grid.Row="3" Grid.Column="2">
+                    <Button CommandParameter="Blast2Donor" Content="Choose" Command="{Binding PickCharacterCommand}" />
+                    <Button CommandParameter="Blast2Donor" Content="Clear" Command="{Binding ClearCustomizeDonorCommand}" />
+                  </WrapPanel>
+                  <TextBlock Grid.Row="4" Margin="3" VerticalAlignment="Center" FontWeight="SemiBold" Text="Ultimate" />
+                  <StackPanel Grid.Row="4" Grid.Column="1" Margin="3">
+                    <TextBlock Text="{Binding UltimateDonor.Name, TargetNullValue=Not selected}" />
+                    <TextBlock FontFamily="Consolas" FontSize="11" Text="{Binding UltimateDonor.Id}" />
+                  </StackPanel>
+                  <WrapPanel Grid.Row="4" Grid.Column="2">
+                    <Button CommandParameter="UltimateDonor" Content="Choose" Command="{Binding PickCharacterCommand}" />
+                    <Button CommandParameter="UltimateDonor" Content="Clear" Command="{Binding ClearCustomizeDonorCommand}" />
+                  </WrapPanel>
+                </Grid>
+                <Expander Margin="0,6,0,0" Header="Move-slot substitutions">
+                  <StackPanel Margin="8">
+                    <TextBlock Style="{StaticResource FieldHelpStyle}" Text="Use these only when the donor move should come from a different slot. SparkForge requires the corresponding donor above and writes only checked flags." />
+                    <CheckBox Content="Skill 1: use the selected donor's Skill 2" IsChecked="{Binding GetSkill2ForSkill1}" />
+                    <CheckBox Content="Skill 2: use the selected donor's Skill 1" IsChecked="{Binding GetSkill1ForSkill2}" />
+                    <CheckBox Content="Blast 1: use the selected donor's Blast 2" IsChecked="{Binding GetBlast2ForBlast1}" />
+                    <CheckBox Content="Blast 1: use the selected donor's Ultimate" IsChecked="{Binding GetUltimateForBlast1}" />
+                    <CheckBox Content="Blast 2: use the selected donor's Blast 1" IsChecked="{Binding GetBlast1ForBlast2}" />
+                    <CheckBox Content="Blast 2: use the selected donor's Ultimate" IsChecked="{Binding GetUltimateForBlast2}" />
+                  </StackPanel>
+                </Expander>
+              </StackPanel>
+            </GroupBox>
+            <TextBlock Margin="0,8,0,0" Foreground="{DynamicResource SparkMutedBrush}" Text="Aura-only changes remain in Aura / Visuals. Less common animation, combo, stat, flag, and camera fields remain in Advanced Action Builder." TextWrapping="Wrap" />
           </StackPanel>
         </Border>
         <Border Style="{StaticResource TaskPanelStyle}" AutomationProperties.Name="Aura Visuals task view" Visibility="{Binding IsAura, Converter={StaticResource BoolToVisibility}}">
@@ -406,7 +525,8 @@
               <Border Padding="10" Background="{DynamicResource SparkSubtleBrush}" CornerRadius="6">
                 <StackPanel>
                   <TextBlock FontSize="18" FontWeight="SemiBold" Text="Build a chain in five guided steps" />
-                  <TextBlock Style="{StaticResource FieldHelpStyle}" Text="1. Add or import characters.  2. Choose a source and result below.  3. Connect them.  4. Click the connecting line and fill in its labeled options.  5. Validate and preview." />
+                  <TextBlock Style="{StaticResource FieldHelpStyle}" Text="1. Add or import characters.  2. Choose the exact source and result for one route.  3. Create it.  4. Edit the highlighted line.  5. Continue from its result or start another branch from the pinned beginning." />
+                  <TextBlock Margin="0,5,0,0" FontWeight="SemiBold" Text="{Binding StartingCharacterLabel, StringFormat=Chain start: {0}}" />
                   <TextBlock Style="{StaticResource FieldHelpStyle}" Text="On the canvas: drag empty space to pan, drag a character card to move it, drag the orange dot to another card's blue dot to connect, and use the wheel to zoom." />
                 </StackPanel>
               </Border>
@@ -414,6 +534,8 @@
                 <Button Content="Start over" Command="{Binding NewGraphCommand}" />
                 <Button Content="Import working JSON" Command="{Binding ImportCommand}" />
                 <Button Content="Add character" Command="{Binding AddNodeCommand}" />
+                <Button Content="New branch from chain start" Command="{Binding StartBranchCommand}" />
+                <Button Content="Continue from selected result" Command="{Binding ContinueFromResultCommand}" />
                 <Button Command="{Binding UndoCommand}" Content="{Binding UndoLabel}" />
                 <Button Content="Restore import/start state" Command="{Binding RestoreBaselineCommand}" />
                 <Button Content="Arrange graph" Command="{Binding AutoLayoutCommand}" />
@@ -453,7 +575,7 @@
                     </ItemsControl.ItemTemplate>
                   </ComboBox>
                 </StackPanel>
-                <Button Grid.Column="3" VerticalAlignment="Bottom" Content="Connect source to result" ToolTip="Creates the route once. Later changes in the route editor apply immediately; reconnecting is not required." Command="{Binding ConnectCommand}" />
+                <Button Grid.Column="3" VerticalAlignment="Bottom" Content="{Binding ConnectionActionLabel}" ToolTip="Creates a new route only when this exact pair is not already linked. Existing pairs are opened for editing without duplication." Command="{Binding ConnectCommand}" />
               </Grid>
               <Border Margin="3,5" Padding="9" Style="{DynamicResource CardBorderStyle}">
                 <Grid>
@@ -467,6 +589,11 @@
                     <TextBlock TextWrapping="Wrap" Text="{Binding SelectedNode.Character.Name, TargetNullValue=Click a character card}" />
                     <TextBlock FontFamily="Consolas" FontSize="11" Text="{Binding SelectedNode.Id}" />
                     <Button Content="Replace / edit linked character" ToolTip="Changes this node's character and updates every linked route to the new ID." Command="{Binding EditSelectedNodeCommand}" />
+                    <WrapPanel>
+                      <Button Content="Use as source" Command="{Binding UseSelectedAsSourceCommand}" />
+                      <Button Content="Use as result" Command="{Binding UseSelectedAsResultCommand}" />
+                      <Button Content="Pin as chain start" ToolTip="Changes only the builder's starting-character marker; existing routes are preserved." Command="{Binding SetSelectedAsStartCommand}" />
+                    </WrapPanel>
                   </StackPanel>
                   <StackPanel Grid.Column="1">
                     <TextBlock FontWeight="SemiBold" Text="Earlier/base character to return to" />
@@ -486,6 +613,15 @@
                   <Button Grid.Column="2" VerticalAlignment="Bottom" ToolTip="Adds Powering Down from only the selected transformed character to the chosen earlier/base character; it stays out of the main hierarchy." Command="{Binding AddRevertToBaseCommand}" Content="{Binding RevertActionLabel}" />
                 </Grid>
               </Border>
+              <Expander Margin="3,0,3,6" IsExpanded="True" Header="Characters in this chain">
+                <ItemsControl ItemsSource="{Binding DataContext.GraphCharacterCards, RelativeSource={RelativeSource AncestorType=UserControl}}" ItemTemplate="{StaticResource CompactCharacterCardTemplate}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                      <WrapPanel />
+                    </ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                </ItemsControl>
+              </Expander>
             </StackPanel>
             <Grid Row="1">
               <Grid.ColumnDefinitions>
@@ -497,8 +633,15 @@
               <GridSplitter Grid.Column="1" HorizontalAlignment="Stretch" />
               <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto">
                 <StackPanel Margin="10,0,0,0">
-                  <TextBlock FontSize="17" FontWeight="SemiBold" Text="Edit selected route" />
-                  <TextBlock Style="{StaticResource FieldHelpStyle}" Text="Click a line or revert footnote, then edit it here. Changes apply immediately; do not reconnect the route." />
+                  <TextBlock FontSize="17" FontWeight="SemiBold" Text="{Binding SelectedRouteTitle}" />
+                  <TextBlock Style="{StaticResource FieldHelpStyle}" Text="{Binding RouteSelectionGuidance}" />
+                  <Border Margin="3,3,3,8" Padding="8" Background="{DynamicResource SparkSubtleBrush}" CornerRadius="4">
+                    <StackPanel>
+                      <TextBlock FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding Status}" />
+                      <TextBlock Margin="0,3,0,0" TextWrapping="Wrap" Text="{Binding DataContext.Status, RelativeSource={RelativeSource AncestorType=UserControl}}" />
+                    </StackPanel>
+                  </Border>
+                  <StackPanel IsEnabled="{Binding HasSelectedEdge}">
                   <TextBlock FontFamily="Consolas" TextWrapping="Wrap" Text="{Binding SelectedEdge.EntryName}" />
                   <TextBlock Style="{StaticResource SectionLabelStyle}" Text="Panel" />
                   <ComboBox DisplayMemberPath="Label" SelectedValuePath="Value" ItemsSource="{Binding Panels}" SelectedValue="{Binding SelectedEdge.Panel}" DropDownOpened="GraphEdgeEditBeginning" SelectionChanged="GraphEdgeFieldChanged" />
@@ -558,6 +701,7 @@
                     <Button Content="Add reverse route" Command="{Binding ReverseEdgeCommand}" />
                     <Button Content="Delete route / footnote" Command="{Binding DeleteEdgeCommand}" />
                   </WrapPanel>
+                  </StackPanel>
                   <Expander Header="Preserved entries not shown on the graph">
                     <ItemsControl ItemsSource="{Binding UnmappedEntries}">
                       <ItemsControl.ItemTemplate>
@@ -627,7 +771,7 @@
           <StackPanel>
             <TextBlock FontSize="19" FontWeight="SemiBold" Text="Rename or recost existing attacks" />
             <Border Margin="0,4,0,10" Padding="10" Background="{DynamicResource SparkSubtleBrush}" BorderBrush="{DynamicResource SparkBorderBrush}" BorderThickness="1" CornerRadius="4">
-              <TextBlock Text="PersonalizeAttack changes the displayed name and cost of an ability the target already has. It does not have a donor or SourceCharacterID field. Additional Blast provides an evidenced source/donor for conditional swaps; ordinary Blast1/Blast2/Skill1/Skill2/Ultimate donors are documented CustomizeCharacter fields available in Advanced Action Builder." TextWrapping="Wrap" />
+              <TextBlock Text="PersonalizeAttack changes the displayed name and cost of an ability the target already has. It does not have a donor, result character, or SourceCharacterID field. Use Customize Character for ordinary Skill/Blast/Ultimate donors, or Additional Blast for the evidenced conditional SourceCharacterID workflow." TextWrapping="Wrap" />
             </Border>
             <StackPanel Width="300" HorizontalAlignment="Left">
               <ContentControl ContentTemplate="{StaticResource CharacterCardTemplate}" Content="{Binding PrimaryCard}" />

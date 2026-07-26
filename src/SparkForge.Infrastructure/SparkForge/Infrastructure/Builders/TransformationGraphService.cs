@@ -322,7 +322,7 @@ public sealed class TransformationGraphService : ITransformationGraphService
             })
                        group item by (item.SourceNodeId.ToUpperInvariant(), Panel: item.Panel, Slot: item.Slot) into @group
                        where @group.Select((TransformationGraphEdge item) => item.ResultNodeId).Distinct<string>(StringComparer.OrdinalIgnoreCase).Count() > 1
-                       select @group).SelectMany((IGrouping<(string, int Panel, int Slot), TransformationGraphEdge> group) => group.Select((TransformationGraphEdge transformationGraphEdge) => new GraphValidationFinding("GRAPH_SLOT_CONFLICT", FindingSeverity.Warning, $"Multiple results from {transformationGraphEdge.SourceNodeId} use panel {transformationGraphEdge.Panel}, slot {transformationGraphEdge.Slot}.", null, transformationGraphEdge.Id))));
+                       select @group).SelectMany((IGrouping<(string, int Panel, int Slot), TransformationGraphEdge> group) => group.Select((TransformationGraphEdge transformationGraphEdge) => new GraphValidationFinding("GRAPH_SLOT_CONFLICT", FindingSeverity.Error, $"Multiple results from {transformationGraphEdge.SourceNodeId} use panel {transformationGraphEdge.Panel}, slot {transformationGraphEdge.Slot}. Choose a free slot from 0–3 before export.", null, transformationGraphEdge.Id))));
         list.AddRange((from item in active
                        group item by (item.SourceNodeId.ToUpperInvariant(), item.ResultNodeId.ToUpperInvariant()) into @group
                        where @group.Select((TransformationGraphEdge item) => (Panel: item.Panel, Slot: item.Slot)).Distinct().Count() > 1

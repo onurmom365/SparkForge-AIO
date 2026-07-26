@@ -56,8 +56,8 @@ public partial class QuickBuildWorkspace : UserControl, IComponentConnector
     {
         if (base.DataContext is QuickBuildViewModel quickBuildViewModel)
         {
-            quickBuildViewModel.Graph.SelectedEdge = e.Edge;
-            quickBuildViewModel.Graph.SelectedNode = quickBuildViewModel.Graph.Nodes.FirstOrDefault((TransformationGraphNode item) => item.Id.Equals(e.Edge.SourceNodeId, StringComparison.OrdinalIgnoreCase));
+            quickBuildViewModel.Graph.SelectRoute(e.Edge);
+            quickBuildViewModel.RefreshSelectedGraphRouteGuidance();
         }
     }
 
@@ -86,6 +86,7 @@ public partial class QuickBuildWorkspace : UserControl, IComponentConnector
         if (base.DataContext is QuickBuildViewModel quickBuildViewModel && sender is ComboBox comboBox && (comboBox.IsDropDownOpen || comboBox.IsKeyboardFocusWithin))
         {
             quickBuildViewModel.Graph.NotifySelectedEdgeChanged();
+            quickBuildViewModel.RefreshSelectedGraphRouteGuidance();
         }
         GraphCanvas.InvalidateVisual();
     }
@@ -95,6 +96,7 @@ public partial class QuickBuildWorkspace : UserControl, IComponentConnector
         if (base.DataContext is QuickBuildViewModel quickBuildViewModel)
         {
             quickBuildViewModel.Graph.NotifySelectedEdgeChanged();
+            quickBuildViewModel.RefreshSelectedGraphRouteGuidance();
         }
         GraphCanvas.InvalidateVisual();
     }
@@ -117,6 +119,7 @@ public partial class QuickBuildWorkspace : UserControl, IComponentConnector
         if (base.DataContext is QuickBuildViewModel quickBuildViewModel2)
         {
             quickBuildViewModel2.Graph.NotifySelectedEdgeChanged();
+            quickBuildViewModel2.RefreshSelectedGraphRouteGuidance();
         }
         GraphCanvas.InvalidateVisual();
     }

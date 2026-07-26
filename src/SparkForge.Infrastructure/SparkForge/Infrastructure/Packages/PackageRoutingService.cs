@@ -116,10 +116,25 @@ public sealed class PackageRoutingService : IPackageRoutingService
                 break;
         }
         BuildTreeAndOperations(selectedOutputProfile, packageNameEvaluation, text3, text4, text5, text6, text7, list4, operations);
-        bool flag3 = packageCollisionState == PackageCollisionState.None || (packageCollisionState == PackageCollisionState.ExistingEmptyPackageFolder && request.AllowExistingEmptyPackageFolder) || (packageCollisionState == PackageCollisionState.ExistingJson && request.OverwritePolicy == PackageOverwritePolicy.ReplaceJsonOnly && !flag2);
+        bool approvedPackageJsonUpdate = request.OverwritePolicy == PackageOverwritePolicy.ReplaceJsonOnly &&
+                                         fileSystem.FileExists(text4) &&
+                                         ((flag2 && text3 != null && fileSystem.DirectoryExists(text3)) ||
+                                          (!flag2 && packageCollisionState == PackageCollisionState.ExistingJson));
+        bool flag3 = packageCollisionState == PackageCollisionState.None ||
+                     (packageCollisionState == PackageCollisionState.ExistingEmptyPackageFolder && request.AllowExistingEmptyPackageFolder) ||
+                     approvedPackageJsonUpdate;
+        if (approvedPackageJsonUpdate)
+        {
+            list.Add("The exact destination JSON already exists. Only that JSON will be replaced; existing mod.json and other package files will be preserved.");
+            operations.Clear();
+            operations.Add("Replace and verify existing ZeroSpark JSON: " + text4);
+            operations.Add("Preserve existing package manifest and all other package files.");
+        }
         if (!flag3 && packageCollisionState != PackageCollisionState.None)
         {
-            list2.Add("The proposed destination has a collision that must be resolved before creation.");
+            list2.Add(fileSystem.FileExists(text4)
+                ? "The exact destination JSON already exists. Confirm its replacement from the export screen, or choose a different package/JSON name."
+                : "The proposed destination has a collision that must be resolved before creation.");
         }
         string templateName = GetTemplateName(request.StarterSource ?? PackageStarterSource.Empty);
         return new PackageCreationPreview(request, packageNameEvaluation.SanitizedPackageName, text3, text4, text5, text6, text7, null, list4, operations, list3.Distinct<string>(StringComparer.OrdinalIgnoreCase).ToArray(), packageCollisionState, list.Distinct<string>(StringComparer.Ordinal).ToArray(), list2.Distinct<string>(StringComparer.Ordinal).ToArray(), destinationSafety, new MirrorClassificationResult(MirrorClassification.Unrelated, "No counterpart has been evaluated yet."), templateName, Array.Empty<string>(), CreateCollisionToken(text3, text4, text5), RequiresFinalConfirmation: true, packageNameEvaluation.IsValid && list2.Count == 0 && flag3);

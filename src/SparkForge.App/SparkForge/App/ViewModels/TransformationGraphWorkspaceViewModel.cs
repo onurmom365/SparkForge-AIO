@@ -16,7 +16,7 @@ namespace SparkForge.App.ViewModels;
 
 public sealed class TransformationGraphWorkspaceViewModel : INotifyPropertyChanged
 {
-    private sealed record GraphUndoState(TransformationGraphDocument Graph, string? SelectedNodeId, string? SelectedEdgeId, string? ConnectionSourceId, string? ConnectionResultId, string? RevertTargetNodeId, string Description);
+    private sealed record GraphUndoState(TransformationGraphDocument Graph, string? SelectedNodeId, string? SelectedEdgeId, string? ConnectionSourceId, string? ConnectionResultId, string? RevertTargetNodeId, string? StartingNodeId, string Description);
 
     private readonly ITransformationGraphService service;
 
@@ -39,6 +39,10 @@ public sealed class TransformationGraphWorkspaceViewModel : INotifyPropertyChang
     private TransformationGraphNode? connectionResult;
 
     private TransformationGraphNode? revertTargetNode;
+
+    private TransformationGraphNode? startingNode;
+
+    private bool syncingConnectionSelection;
 
     private readonly List<GraphUndoState> undoStates = new List<GraphUndoState>();
 
@@ -91,6 +95,26 @@ public sealed class TransformationGraphWorkspaceViewModel : INotifyPropertyChang
             }
         }
     }
+
+    public TransformationGraphNode? StartingNode
+    {
+        get
+        {
+            return startingNode;
+        }
+        private set
+        {
+            if (SetField(ref startingNode, value, "StartingNode"))
+            {
+                OnPropertyChanged("StartingCharacterLabel");
+                NotifyCommands();
+            }
+        }
+    }
+
+    public string StartingCharacterLabel => StartingNode == null
+        ? "Add the base/starting character first."
+        : StartingNode.Character.Name + " · " + StartingNode.Id;
 
     public TransformationGraphNode? RevertTargetNode
     {
@@ -187,8 +211,46 @@ public sealed class TransformationGraphWorkspaceViewModel : INotifyPropertyChang
                 OnPropertyChanged("SelectedSupportCharacter");
                 OnPropertyChanged("SelectedEdgeHasUnsupportedSlot");
                 OnPropertyChanged("SelectedSlotStatus");
+                OnPropertyChanged("HasSelectedEdge");
+                OnPropertyChanged("SelectedRouteTitle");
+                OnPropertyChanged("RouteSelectionGuidance");
+                OnPropertyChanged("ConnectionActionLabel");
                 NotifyCommands();
             }
+        }
+    }
+
+    public bool HasSelectedEdge => SelectedEdge != null;
+
+    public string SelectedRouteTitle
+    {
+        get
+        {
+            if (SelectedEdge == null)
+            {
+                return "No route selected";
+            }
+            TransformationGraphNode? source = FindNode(SelectedEdge.SourceNodeId);
+            TransformationGraphNode? result = FindNode(SelectedEdge.ResultNodeId);
+            return (source?.Character.Name ?? SelectedEdge.SourceNodeId) + " → " + (result?.Character.Name ?? SelectedEdge.ResultNodeId);
+        }
+    }
+
+    public string RouteSelectionGuidance => SelectedEdge == null
+        ? "Choose a source and result to create a new route, or click a line to edit an existing route."
+        : "Editing this route now. Panel, slot, donor, cost, and recovery changes apply to this line only.";
+
+    public string ConnectionActionLabel
+    {
+        get
+        {
+            if (ConnectionSource == null || ConnectionResult == null)
+            {
+                return "Choose both characters";
+            }
+            return FindConnection(ConnectionSource, ConnectionResult) == null
+                ? "Create this route"
+                : "Open existing route";
         }
     }
 
@@ -202,6 +264,8 @@ public sealed class TransformationGraphWorkspaceViewModel : INotifyPropertyChang
         {
             if (SetField(ref connectionSource, value, "ConnectionSource"))
             {
+                ResolveConnectionSelection();
+                OnPropertyChanged("ConnectionActionLabel");
                 NotifyCommands();
             }
         }
@@ -217,6 +281,8 @@ public sealed class TransformationGraphWorkspaceViewModel : INotifyPropertyChang
         {
             if (SetField(ref connectionResult, value, "ConnectionResult"))
             {
+                ResolveConnectionSelection();
+                OnPropertyChanged("ConnectionActionLabel");
                 NotifyCommands();
             }
         }
@@ -368,6 +434,16 @@ public sealed class TransformationGraphWorkspaceViewModel : INotifyPropertyChang
 
     public ICommand EditSelectedNodeCommand { get; }
 
+    public ICommand SetSelectedAsStartCommand { get; }
+
+    public ICommand UseSelectedAsSourceCommand { get; }
+
+    public ICommand UseSelectedAsResultCommand { get; }
+
+    public ICommand ContinueFromResultCommand { get; }
+
+    public ICommand StartBranchCommand { get; }
+
     public ICommand ConnectCommand { get; }
 
     public ICommand PickSupportCharacterCommand { get; }
@@ -415,10 +491,30 @@ public sealed class TransformationGraphWorkspaceViewModel : INotifyPropertyChang
         {
             transformationGraphWorkspaceViewModel.EditSelectedNode();
         }, (object? _) => transformationGraphWorkspaceViewModel.SelectedNode != null);
+        SetSelectedAsStartCommand = new RelayCommand(delegate
+        {
+            transformationGraphWorkspaceViewModel.SetSelectedAsStart();
+        }, (object? _) => transformationGraphWorkspaceViewModel.SelectedNode != null && transformationGraphWorkspaceViewModel.SelectedNode != transformationGraphWorkspaceViewModel.StartingNode);
+        UseSelectedAsSourceCommand = new RelayCommand(delegate
+        {
+            transformationGraphWorkspaceViewModel.UseSelectedAsSource();
+        }, (object? _) => transformationGraphWorkspaceViewModel.SelectedNode != null);
+        UseSelectedAsResultCommand = new RelayCommand(delegate
+        {
+            transformationGraphWorkspaceViewModel.UseSelectedAsResult();
+        }, (object? _) => transformationGraphWorkspaceViewModel.SelectedNode != null);
+        ContinueFromResultCommand = new RelayCommand(delegate
+        {
+            transformationGraphWorkspaceViewModel.ContinueFromResult();
+        }, (object? _) => transformationGraphWorkspaceViewModel.SelectedEdge != null && !transformationGraphWorkspaceViewModel.SelectedEdge.IsRevert);
+        StartBranchCommand = new RelayCommand(delegate
+        {
+            transformationGraphWorkspaceViewModel.StartBranch();
+        }, (object? _) => transformationGraphWorkspaceViewModel.StartingNode != null);
         ConnectCommand = new RelayCommand(delegate
         {
             transformationGraphWorkspaceViewModel.ConnectSelected();
-        }, (object? _) => transformationGraphWorkspaceViewModel.Nodes.Count >= 2);
+        }, (object? _) => transformationGraphWorkspaceViewModel.ConnectionSource != null && transformationGraphWorkspaceViewModel.ConnectionResult != null && transformationGraphWorkspaceViewModel.ConnectionSource != transformationGraphWorkspaceViewModel.ConnectionResult);
         PickSupportCharacterCommand = new RelayCommand(delegate
         {
             transformationGraphWorkspaceViewModel.PickSupportCharacter();
@@ -522,12 +618,20 @@ public sealed class TransformationGraphWorkspaceViewModel : INotifyPropertyChang
     {
         ArgumentNullException.ThrowIfNull(source, "source");
         ArgumentNullException.ThrowIfNull(result, "result");
+        TransformationGraphEdge? existing = FindConnection(source, result);
+        if (existing != null)
+        {
+            SelectRoute(existing);
+            Status = $"Opened the existing route from {source.Character.Name} to {result.Character.Name}.";
+            return existing;
+        }
         CaptureUndoState("connection");
         SelectedEdge = service.Connect(graph, source.Id, result.Id);
         RefreshCollections();
         SelectedNode = result;
         RevertTargetNode = source;
-        Status = $"Connected {source.Character.Name} to {result.Character.Name}. {result.Character.Name} is selected; its suggested revert target is {source.Character.Name}.";
+        SetConnectionPair(source, result);
+        Status = $"Created {source.Character.Name} → {result.Character.Name}. The starting character remains {StartingNode?.Character.Name}; use Continue from result only when the next route should begin at {result.Character.Name}.";
         return SelectedEdge;
     }
 
@@ -542,6 +646,10 @@ public sealed class TransformationGraphWorkspaceViewModel : INotifyPropertyChang
         TransformationGraphNode transformationGraphNode = RevertTargetNode;
         CaptureUndoState("added character");
         SelectedNode = service.AddNode(graph, character, 60 + Nodes.Count * 40, 60 + Nodes.Count * 30);
+        if (StartingNode == null)
+        {
+            StartingNode = SelectedNode;
+        }
         if (!flag && AddRevertForNewNodes && transformationGraphNode != null && !transformationGraphNode.Id.Equals(SelectedNode.Id, StringComparison.OrdinalIgnoreCase))
         {
             service.AddRevertToBase(graph, SelectedNode.Id, transformationGraphNode.Id);
@@ -593,6 +701,13 @@ public sealed class TransformationGraphWorkspaceViewModel : INotifyPropertyChang
     {
         if (ConnectionSource != null && ConnectionResult != null && ConnectionSource != ConnectionResult)
         {
+            TransformationGraphEdge? existing = FindConnection(ConnectionSource, ConnectionResult);
+            if (existing != null)
+            {
+                SelectRoute(existing);
+                Status = $"Opened the existing {ConnectionSource.Character.Name} → {ConnectionResult.Character.Name} route. No duplicate was created.";
+                return;
+            }
             CaptureUndoState("connection");
             TransformationGraphNode transformationGraphNode = ConnectionSource;
             TransformationGraphNode transformationGraphNode2 = ConnectionResult;
@@ -600,26 +715,96 @@ public sealed class TransformationGraphWorkspaceViewModel : INotifyPropertyChang
             RefreshCollections();
             SelectedNode = transformationGraphNode2;
             RevertTargetNode = transformationGraphNode;
-            Status = $"Connected {transformationGraphNode.Character.Name} to {transformationGraphNode2.Character.Name}. {transformationGraphNode2.Character.Name} is now selected; add its suggested revert to {transformationGraphNode.Character.Name} only if this form should power down.";
+            SetConnectionPair(transformationGraphNode, transformationGraphNode2);
+            Status = $"Created {transformationGraphNode.Character.Name} → {transformationGraphNode2.Character.Name}. The route editor now belongs to this line only.";
             return;
         }
+        Status = "Choose both a source and a result. SparkForge will not guess which branch you intended.";
+    }
+
+    public void SelectRoute(TransformationGraphEdge? edge)
+    {
+        SelectedEdge = edge;
+        if (edge == null)
+        {
+            return;
+        }
+        TransformationGraphNode? source = FindNode(edge.SourceNodeId);
+        TransformationGraphNode? result = FindNode(edge.ResultNodeId);
+        if (source != null && result != null)
+        {
+            SetConnectionPair(source, result);
+            SelectedNode = source;
+            Status = $"Editing {source.Character.Name} → {result.Character.Name}. Every option on the right applies to this route only.";
+        }
+    }
+
+    private void SetSelectedAsStart()
+    {
         if (SelectedNode == null)
         {
-            SelectedNode = Nodes.FirstOrDefault();
-            Status = "Select a source node, then choose Connect again to connect it to the next node.";
             return;
         }
-        TransformationGraphNode transformationGraphNode3 = Nodes.FirstOrDefault((TransformationGraphNode item) => !item.Id.Equals(SelectedNode.Id, StringComparison.OrdinalIgnoreCase));
-        if (transformationGraphNode3 != null)
+        StartingNode = SelectedNode;
+        ConnectionSource = SelectedNode;
+        ConnectionResult = null;
+        SelectedEdge = null;
+        Status = $"Pinned {SelectedNode.Character.Name} as the chain start. Existing routes were not changed.";
+    }
+
+    private void UseSelectedAsSource()
+    {
+        if (SelectedNode == null)
         {
-            CaptureUndoState("connection");
-            TransformationGraphNode transformationGraphNode4 = SelectedNode;
-            SelectedEdge = service.Connect(graph, transformationGraphNode4.Id, transformationGraphNode3.Id);
-            RefreshCollections();
-            SelectedNode = transformationGraphNode3;
-            RevertTargetNode = transformationGraphNode4;
-            Status = $"Connected {transformationGraphNode4.Character.Name} to {transformationGraphNode3.Character.Name}. {transformationGraphNode3.Character.Name} is selected with {transformationGraphNode4.Character.Name} suggested as its optional revert target.";
+            return;
         }
+        ConnectionSource = SelectedNode;
+        if (ConnectionResult == SelectedNode)
+        {
+            ConnectionResult = null;
+        }
+        Status = $"The next route will start at {SelectedNode.Character.Name}. Choose its result, then create the route.";
+    }
+
+    private void UseSelectedAsResult()
+    {
+        if (SelectedNode == null)
+        {
+            return;
+        }
+        ConnectionResult = SelectedNode;
+        if (ConnectionSource == SelectedNode)
+        {
+            ConnectionSource = null;
+        }
+        ResolveConnectionSelection();
+    }
+
+    private void ContinueFromResult()
+    {
+        TransformationGraphNode? result = FindNode(SelectedEdge?.ResultNodeId);
+        if (result == null)
+        {
+            return;
+        }
+        ConnectionSource = result;
+        ConnectionResult = null;
+        SelectedNode = result;
+        SelectedEdge = null;
+        Status = $"Ready for the next link from {result.Character.Name}. The pinned chain start remains {StartingNode?.Character.Name}.";
+    }
+
+    private void StartBranch()
+    {
+        if (StartingNode == null)
+        {
+            return;
+        }
+        ConnectionSource = StartingNode;
+        ConnectionResult = null;
+        SelectedNode = StartingNode;
+        SelectedEdge = null;
+        Status = $"Ready to add another branch from the pinned start, {StartingNode.Character.Name}.";
     }
 
     private void PickSupportCharacter()
@@ -794,6 +979,7 @@ public sealed class TransformationGraphWorkspaceViewModel : INotifyPropertyChang
         ConnectionResult = null;
         RevertTargetNode = null;
         RefreshCollections();
+        StartingNode = InferStartingNode();
         Validate();
         undoStates.Clear();
         baselineState = CreateState("graph baseline");
@@ -819,6 +1005,11 @@ public sealed class TransformationGraphWorkspaceViewModel : INotifyPropertyChang
         {
             RevertTargetNode = Nodes.FirstOrDefault((TransformationGraphNode item) => item.Id.Equals(RevertTargetNode.Id, StringComparison.OrdinalIgnoreCase));
         }
+        if (StartingNode != null)
+        {
+            StartingNode = Nodes.FirstOrDefault((TransformationGraphNode item) => item.Id.Equals(StartingNode.Id, StringComparison.OrdinalIgnoreCase));
+        }
+        StartingNode ??= InferStartingNode();
         if (ConnectionSource == null)
         {
             TransformationGraphNode transformationGraphNode = (ConnectionSource = Nodes.FirstOrDefault());
@@ -834,10 +1025,63 @@ public sealed class TransformationGraphWorkspaceViewModel : INotifyPropertyChang
 
     private void NotifyCommands()
     {
-        foreach (RelayCommand item in new ICommand[10] { ConnectCommand, PickSupportCharacterCommand, DeleteNodeCommand, DeleteEdgeCommand, DuplicateEdgeCommand, ReverseEdgeCommand, AddRevertToBaseCommand, EditSelectedNodeCommand, UndoCommand, RestoreBaselineCommand }.OfType<RelayCommand>())
+        foreach (RelayCommand item in new ICommand[15] { ConnectCommand, PickSupportCharacterCommand, DeleteNodeCommand, DeleteEdgeCommand, DuplicateEdgeCommand, ReverseEdgeCommand, AddRevertToBaseCommand, EditSelectedNodeCommand, SetSelectedAsStartCommand, UseSelectedAsSourceCommand, UseSelectedAsResultCommand, ContinueFromResultCommand, StartBranchCommand, UndoCommand, RestoreBaselineCommand }.OfType<RelayCommand>())
         {
             item.NotifyCanExecuteChanged();
         }
+    }
+
+    private void ResolveConnectionSelection()
+    {
+        OnPropertyChanged("ConnectionActionLabel");
+        if (syncingConnectionSelection || ConnectionSource == null || ConnectionResult == null || ConnectionSource == ConnectionResult)
+        {
+            return;
+        }
+        TransformationGraphEdge? existing = FindConnection(ConnectionSource, ConnectionResult);
+        if (existing != null)
+        {
+            SelectedEdge = existing;
+            Status = $"Existing route selected: {ConnectionSource.Character.Name} → {ConnectionResult.Character.Name}. Edit it on the right or choose a different pair.";
+        }
+        else
+        {
+            SelectedEdge = null;
+            Status = $"New route draft: {ConnectionSource.Character.Name} → {ConnectionResult.Character.Name}. Choose Create this route when ready.";
+        }
+    }
+
+    private void SetConnectionPair(TransformationGraphNode source, TransformationGraphNode result)
+    {
+        syncingConnectionSelection = true;
+        try
+        {
+            ConnectionSource = source;
+            ConnectionResult = result;
+        }
+        finally
+        {
+            syncingConnectionSelection = false;
+        }
+        OnPropertyChanged("ConnectionActionLabel");
+    }
+
+    private TransformationGraphEdge? FindConnection(TransformationGraphNode source, TransformationGraphNode result)
+    {
+        return Edges.FirstOrDefault((TransformationGraphEdge item) =>
+            !item.IsRemoved &&
+            !item.IsRevert &&
+            item.SourceNodeId.Equals(source.Id, StringComparison.OrdinalIgnoreCase) &&
+            item.ResultNodeId.Equals(result.Id, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private TransformationGraphNode? InferStartingNode()
+    {
+        return Nodes.FirstOrDefault(node => !Edges.Any(edge =>
+                   !edge.IsRemoved &&
+                   !edge.IsRevert &&
+                   edge.ResultNodeId.Equals(node.Id, StringComparison.OrdinalIgnoreCase)))
+               ?? Nodes.FirstOrDefault();
     }
 
     private static void Replace<T>(ObservableCollection<T> destination, IEnumerable<T> source)
@@ -851,7 +1095,7 @@ public sealed class TransformationGraphWorkspaceViewModel : INotifyPropertyChang
 
     private GraphUndoState CreateState(string description)
     {
-        return new GraphUndoState(CloneGraph(graph), SelectedNode?.Id, SelectedEdge?.Id, ConnectionSource?.Id, ConnectionResult?.Id, RevertTargetNode?.Id, description);
+        return new GraphUndoState(CloneGraph(graph), SelectedNode?.Id, SelectedEdge?.Id, ConnectionSource?.Id, ConnectionResult?.Id, RevertTargetNode?.Id, StartingNode?.Id, description);
     }
 
     private void RestoreState(GraphUndoState state)
@@ -869,6 +1113,7 @@ public sealed class TransformationGraphWorkspaceViewModel : INotifyPropertyChang
         ConnectionSource = FindNode(state.ConnectionSourceId) ?? Nodes.FirstOrDefault();
         ConnectionResult = FindNode(state.ConnectionResultId) ?? Nodes.FirstOrDefault((TransformationGraphNode item) => item != ConnectionSource);
         RevertTargetNode = FindNode(state.RevertTargetNodeId);
+        StartingNode = FindNode(state.StartingNodeId) ?? InferStartingNode();
         Validate();
         VisualRevision = Guid.NewGuid();
     }

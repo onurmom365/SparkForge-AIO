@@ -64,6 +64,28 @@ public sealed class QuickBuildViewModel : INotifyPropertyChanged, IDisposable
 
     private CharacterRecord? characterSelectAnimationDonor;
 
+    private CharacterRecord? skill1Donor;
+
+    private CharacterRecord? skill2Donor;
+
+    private CharacterRecord? blast1Donor;
+
+    private CharacterRecord? blast2Donor;
+
+    private CharacterRecord? ultimateDonor;
+
+    private bool getSkill2ForSkill1;
+
+    private bool getSkill1ForSkill2;
+
+    private bool getBlast2ForBlast1;
+
+    private bool getUltimateForBlast1;
+
+    private bool getBlast1ForBlast2;
+
+    private bool getUltimateForBlast2;
+
     private CharacterRecord? personalizeSupport1Character;
 
     private CharacterRecord? personalizeSupport2Character;
@@ -182,6 +204,8 @@ public sealed class QuickBuildViewModel : INotifyPropertyChanged, IDisposable
 
     private Guid graphCanvasRefreshHint;
 
+    private string graphCardSignature = string.Empty;
+
     private bool disposed;
 
     public IReadOnlyList<QuickBuildTaskChoice> TaskChoices { get; }
@@ -282,6 +306,8 @@ public sealed class QuickBuildViewModel : INotifyPropertyChanged, IDisposable
     public ObservableCollection<DonorPreset> TransformationDonors { get; } = new ObservableCollection<DonorPreset>();
 
     public ObservableCollection<KnownTextChoice> CharacterIdChoices { get; } = new ObservableCollection<KnownTextChoice>();
+
+    public ObservableCollection<CharacterSelectionCardViewModel> GraphCharacterCards { get; } = new ObservableCollection<CharacterSelectionCardViewModel>();
 
     public ObservableCollection<string> AuraKeyChoices { get; } = new ObservableCollection<string> { string.Empty };
 
@@ -435,6 +461,7 @@ public sealed class QuickBuildViewModel : INotifyPropertyChanged, IDisposable
             {
                 IntroAnimationCard.Character = value;
                 _ = ResolveCardAsync(IntroAnimationCard, value);
+                OnPropertyChanged("CustomizeSelectionSummary");
                 MarkDraftChanged();
             }
         }
@@ -452,8 +479,98 @@ public sealed class QuickBuildViewModel : INotifyPropertyChanged, IDisposable
             {
                 CharacterSelectAnimationCard.Character = value;
                 _ = ResolveCardAsync(CharacterSelectAnimationCard, value);
+                OnPropertyChanged("CustomizeSelectionSummary");
                 MarkDraftChanged();
             }
+        }
+    }
+
+    public CharacterRecord? Skill1Donor
+    {
+        get => skill1Donor;
+        private set => SetCustomizeDonor(ref skill1Donor, value, "Skill1Donor");
+    }
+
+    public CharacterRecord? Skill2Donor
+    {
+        get => skill2Donor;
+        private set => SetCustomizeDonor(ref skill2Donor, value, "Skill2Donor");
+    }
+
+    public CharacterRecord? Blast1Donor
+    {
+        get => blast1Donor;
+        private set => SetCustomizeDonor(ref blast1Donor, value, "Blast1Donor");
+    }
+
+    public CharacterRecord? Blast2Donor
+    {
+        get => blast2Donor;
+        private set => SetCustomizeDonor(ref blast2Donor, value, "Blast2Donor");
+    }
+
+    public CharacterRecord? UltimateDonor
+    {
+        get => ultimateDonor;
+        private set => SetCustomizeDonor(ref ultimateDonor, value, "UltimateDonor");
+    }
+
+    public bool GetSkill2ForSkill1
+    {
+        get => getSkill2ForSkill1;
+        set => SetCustomizeFlag(ref getSkill2ForSkill1, value, "GetSkill2ForSkill1");
+    }
+
+    public bool GetSkill1ForSkill2
+    {
+        get => getSkill1ForSkill2;
+        set => SetCustomizeFlag(ref getSkill1ForSkill2, value, "GetSkill1ForSkill2");
+    }
+
+    public bool GetBlast2ForBlast1
+    {
+        get => getBlast2ForBlast1;
+        set => SetCustomizeFlag(ref getBlast2ForBlast1, value, "GetBlast2ForBlast1");
+    }
+
+    public bool GetUltimateForBlast1
+    {
+        get => getUltimateForBlast1;
+        set => SetCustomizeFlag(ref getUltimateForBlast1, value, "GetUltimateForBlast1");
+    }
+
+    public bool GetBlast1ForBlast2
+    {
+        get => getBlast1ForBlast2;
+        set => SetCustomizeFlag(ref getBlast1ForBlast2, value, "GetBlast1ForBlast2");
+    }
+
+    public bool GetUltimateForBlast2
+    {
+        get => getUltimateForBlast2;
+        set => SetCustomizeFlag(ref getUltimateForBlast2, value, "GetUltimateForBlast2");
+    }
+
+    public string CustomizeSelectionSummary
+    {
+        get
+        {
+            List<string> selected = new List<string>();
+            AddSelection(selected, "intro animation", IntroAnimationDonor);
+            AddSelection(selected, "character-select animation", CharacterSelectAnimationDonor);
+            AddSelection(selected, "Skill 1", Skill1Donor);
+            AddSelection(selected, "Skill 2", Skill2Donor);
+            AddSelection(selected, "Blast 1", Blast1Donor);
+            AddSelection(selected, "Blast 2", Blast2Donor);
+            AddSelection(selected, "Ultimate", UltimateDonor);
+            int swapCount = new[] { GetSkill2ForSkill1, GetSkill1ForSkill2, GetBlast2ForBlast1, GetUltimateForBlast1, GetBlast1ForBlast2, GetUltimateForBlast2 }.Count(value => value);
+            if (swapCount > 0)
+            {
+                selected.Add($"{swapCount} move-slot substitution{(swapCount == 1 ? string.Empty : "s")}");
+            }
+            return selected.Count == 0
+                ? "No customization fields selected yet."
+                : "Included in the next preview: " + string.Join(", ", selected) + ".";
         }
     }
 
@@ -1462,6 +1579,8 @@ public sealed class QuickBuildViewModel : INotifyPropertyChanged, IDisposable
 
     public ICommand ClearPersonalizeSupportCommand { get; }
 
+    public ICommand ClearCustomizeDonorCommand { get; }
+
     public ICommand RecommendGraphSlotCommand { get; }
 
     public ICommand UseGraphRecommendationCommand { get; }
@@ -1543,6 +1662,7 @@ public sealed class QuickBuildViewModel : INotifyPropertyChanged, IDisposable
             SecondaryCharacter = null;
         }, (object? _) => IsTransformation && (object)SecondaryCharacter != null);
         ClearPersonalizeSupportCommand = new RelayCommand(ClearPersonalizeSupport);
+        ClearCustomizeDonorCommand = new RelayCommand(ClearCustomizeDonor);
         RecommendGraphSlotCommand = new RelayCommand(RecommendGraphSlot, (object? parameter) => parameter is TransformationGraphEdge);
         UseGraphRecommendationCommand = new RelayCommand(UseGraphRecommendation, delegate (object? parameter)
         {
@@ -1605,96 +1725,23 @@ public sealed class QuickBuildViewModel : INotifyPropertyChanged, IDisposable
             return;
         }
         string text = parameter?.ToString() ?? "Primary";
-        if (text == null)
+        CharacterRecord? current = text switch
         {
-            goto IL_0187;
-        }
-        int length = text.Length;
-        CharacterRecord characterRecord;
-        if (length <= 11)
-        {
-            if (length != 6)
-            {
-                if (length != 9)
-                {
-                    if (length != 11 || !(text == "KaiokenAura"))
-                    {
-                        goto IL_0187;
-                    }
-                    characterRecord = FindCharacter(KaiokenAura);
-                }
-                else
-                {
-                    if (!(text == "Secondary"))
-                    {
-                        goto IL_0187;
-                    }
-                    characterRecord = SecondaryCharacter;
-                }
-            }
-            else
-            {
-                char c = text[0];
-                if (c != 'A')
-                {
-                    if (c != 'R' || !(text == "Result"))
-                    {
-                        goto IL_0187;
-                    }
-                    characterRecord = ResultCharacter;
-                }
-                else
-                {
-                    if (!(text == "AuraFx"))
-                    {
-                        goto IL_0187;
-                    }
-                    characterRecord = FindCharacter(AuraFx);
-                }
-            }
-        }
-        else if (length != 14)
-        {
-            if (length != 19)
-            {
-                if (length != 24 || !(text == "CharacterSelectAnimation"))
-                {
-                    goto IL_0187;
-                }
-                characterRecord = CharacterSelectAnimationDonor;
-            }
-            else
-            {
-                char c = text[18];
-                if (c != '1')
-                {
-                    if (c != '2' || !(text == "PersonalizeSupport2"))
-                    {
-                        goto IL_0187;
-                    }
-                    characterRecord = PersonalizeSupport2Character;
-                }
-                else
-                {
-                    if (!(text == "PersonalizeSupport1"))
-                    {
-                        goto IL_0187;
-                    }
-                    characterRecord = PersonalizeSupport1Character;
-                }
-            }
-        }
-        else
-        {
-            if (!(text == "IntroAnimation"))
-            {
-                goto IL_0187;
-            }
-            characterRecord = IntroAnimationDonor;
-        }
-        goto IL_018e;
-    IL_018e:
-        CharacterRecord current = characterRecord;
+            "Secondary" => SecondaryCharacter,
+            "Result" => ResultCharacter,
+            "AuraFx" => FindCharacter(AuraFx),
+            "KaiokenAura" => FindCharacter(KaiokenAura),
+            "IntroAnimation" => IntroAnimationDonor,
+            "CharacterSelectAnimation" => CharacterSelectAnimationDonor,
+            "Skill1Donor" => Skill1Donor,
+            "Skill2Donor" => Skill2Donor,
+            "Blast1Donor" => Blast1Donor,
+            "Blast2Donor" => Blast2Donor,
+            "UltimateDonor" => UltimateDonor,
+            "PersonalizeSupport1" => PersonalizeSupport1Character,
+            "PersonalizeSupport2" => PersonalizeSupport2Character,
+            _ => PrimaryCharacter
+        };
         CharacterRecord characterRecord2 = picker.Pick(catalog, project.Settings, recentCharacters, current);
         if ((object)characterRecord2 != null)
         {
@@ -1713,6 +1760,21 @@ public sealed class QuickBuildViewModel : INotifyPropertyChanged, IDisposable
                 case "CharacterSelectAnimation":
                     CharacterSelectAnimationDonor = characterRecord2;
                     break;
+                case "Skill1Donor":
+                    Skill1Donor = characterRecord2;
+                    break;
+                case "Skill2Donor":
+                    Skill2Donor = characterRecord2;
+                    break;
+                case "Blast1Donor":
+                    Blast1Donor = characterRecord2;
+                    break;
+                case "Blast2Donor":
+                    Blast2Donor = characterRecord2;
+                    break;
+                case "UltimateDonor":
+                    UltimateDonor = characterRecord2;
+                    break;
                 case "PersonalizeSupport1":
                     PersonalizeSupport1Character = characterRecord2;
                     break;
@@ -1730,10 +1792,6 @@ public sealed class QuickBuildViewModel : INotifyPropertyChanged, IDisposable
                     break;
             }
         }
-        return;
-    IL_0187:
-        characterRecord = PrimaryCharacter;
-        goto IL_018e;
     }
 
     private void UpdateCardRoles(QuickBuildTask task)
@@ -1892,13 +1950,25 @@ public sealed class QuickBuildViewModel : INotifyPropertyChanged, IDisposable
     {
         string text = Required(GroupName, "Group name");
         List<ActionBuildRequest> list = new List<ActionBuildRequest>();
-        if ((object)IntroAnimationDonor != null)
+        Dictionary<string, JsonNode?> customizeFields = new Dictionary<string, JsonNode?>
         {
-            list.Add(Request("CustomizeCharacter", text, "CustomizeCharacter(" + entry + "_IntroAnimation)", new Dictionary<string, JsonNode>
-            {
-                ["TargetCharacterID"] = target.Id,
-                ["IntroAnimation"] = IntroAnimationDonor.Id
-            }));
+            ["TargetCharacterID"] = target.Id
+        };
+        AddDonorField(customizeFields, "IntroAnimation", IntroAnimationDonor);
+        AddDonorField(customizeFields, "Skill1", Skill1Donor);
+        AddDonorField(customizeFields, "Skill2", Skill2Donor);
+        AddDonorField(customizeFields, "Blast1", Blast1Donor);
+        AddDonorField(customizeFields, "Blast2", Blast2Donor);
+        AddDonorField(customizeFields, "Ultimate", UltimateDonor);
+        AddMoveSubstitution(customizeFields, "GetSkill2ForSkill1", GetSkill2ForSkill1, Skill1Donor, "Choose a Skill 1 donor before selecting “use donor Skill 2 in Skill 1”.");
+        AddMoveSubstitution(customizeFields, "GetSkill1ForSkill2", GetSkill1ForSkill2, Skill2Donor, "Choose a Skill 2 donor before selecting “use donor Skill 1 in Skill 2”.");
+        AddMoveSubstitution(customizeFields, "GetBlast2ForBlast1", GetBlast2ForBlast1, Blast1Donor, "Choose a Blast 1 donor before selecting “use donor Blast 2 in Blast 1”.");
+        AddMoveSubstitution(customizeFields, "GetUltimateForBlast1", GetUltimateForBlast1, Blast1Donor, "Choose a Blast 1 donor before selecting “use donor Ultimate in Blast 1”.");
+        AddMoveSubstitution(customizeFields, "GetBlast1ForBlast2", GetBlast1ForBlast2, Blast2Donor, "Choose a Blast 2 donor before selecting “use donor Blast 1 in Blast 2”.");
+        AddMoveSubstitution(customizeFields, "GetUltimateForBlast2", GetUltimateForBlast2, Blast2Donor, "Choose a Blast 2 donor before selecting “use donor Ultimate in Blast 2”.");
+        if (customizeFields.Count > 1)
+        {
+            list.Add(Request("CustomizeCharacter", text, "CustomizeCharacter(" + entry + ")", customizeFields));
         }
         if ((object)CharacterSelectAnimationDonor != null)
         {
@@ -1910,9 +1980,30 @@ public sealed class QuickBuildViewModel : INotifyPropertyChanged, IDisposable
         }
         if (list.Count == 0)
         {
-            throw new InvalidOperationException("Choose an IntroAnimation donor, a CharacterSelectAnimation donor, or both before previewing.");
+            throw new InvalidOperationException("Choose at least one animation or move donor before previewing.");
         }
         return builders.BuildMany(list);
+    }
+
+    private static void AddDonorField(Dictionary<string, JsonNode?> fields, string name, CharacterRecord? donor)
+    {
+        if (donor != null)
+        {
+            fields[name] = donor.Id;
+        }
+    }
+
+    private static void AddMoveSubstitution(Dictionary<string, JsonNode?> fields, string name, bool enabled, CharacterRecord? donor, string missingDonorMessage)
+    {
+        if (!enabled)
+        {
+            return;
+        }
+        if (donor == null)
+        {
+            throw new InvalidOperationException(missingDonorMessage);
+        }
+        fields[name] = true;
     }
 
     private BuilderPreview BuildPersonalizeAttacks(CharacterRecord target, string entry)
@@ -2095,6 +2186,21 @@ public sealed class QuickBuildViewModel : INotifyPropertyChanged, IDisposable
             }
             QuickBuildExportRequest request = ExportRequest(confirmLive: false);
             QuickBuildExportPreview quickBuildExportPreview = await exports.PreviewAsync(session, request).ConfigureAwait(continueOnCapturedContext: true);
+            bool overwriteApproved = false;
+            if (File.Exists(quickBuildExportPreview.JsonDestinationPath))
+            {
+                overwriteApproved = dialogs.ConfirmOverwrite(quickBuildExportPreview.JsonDestinationPath);
+                if (!overwriteApproved)
+                {
+                    Status = "Export was cancelled. No files were changed.";
+                    return;
+                }
+                request = request with
+                {
+                    ConfirmOverwriteExisting = true
+                };
+                quickBuildExportPreview = await exports.PreviewAsync(session, request).ConfigureAwait(continueOnCapturedContext: true);
+            }
             if (!quickBuildExportPreview.IsValid)
             {
                 Status = string.Join(Environment.NewLine, quickBuildExportPreview.Errors);
@@ -2104,11 +2210,6 @@ public sealed class QuickBuildViewModel : INotifyPropertyChanged, IDisposable
             if (IsInside(project.Settings.GameRoot, quickBuildExportPreview.JsonDestinationPath) && !flag)
             {
                 Status = "Live destination export was cancelled. No files were changed.";
-                return;
-            }
-            if (File.Exists(quickBuildExportPreview.JsonDestinationPath) && !dialogs.ConfirmOverwrite(quickBuildExportPreview.JsonDestinationPath))
-            {
-                Status = "Export was cancelled. No files were changed.";
                 return;
             }
             if (flag)
@@ -2226,11 +2327,95 @@ public sealed class QuickBuildViewModel : INotifyPropertyChanged, IDisposable
     {
         if (parameter is TransformationGraphEdge transformationGraphEdge)
         {
-            SlotRecommendationResult slotRecommendationResult = slots.Recommend(index, new SlotRecommendationRequest(transformationGraphEdge.SourceNodeId, transformationGraphEdge.SupportCharacterId, transformationGraphEdge.ResultNodeId, transformationGraphEdge.Panel, transformationGraphEdge.Slot));
+            SlotRecommendationResult slotRecommendationResult = IncludeDraftGraphOccupancy(
+                transformationGraphEdge,
+                slots.Recommend(index, new SlotRecommendationRequest(transformationGraphEdge.SourceNodeId, transformationGraphEdge.SupportCharacterId, transformationGraphEdge.ResultNodeId, transformationGraphEdge.Panel, transformationGraphEdge.Slot)));
             Graph.SetSlotRecommendation(transformationGraphEdge, slotRecommendationResult);
             Status = slotRecommendationResult.Message;
             ((RelayCommand)UseGraphRecommendationCommand).NotifyCanExecuteChanged();
         }
+    }
+
+    private void ClearCustomizeDonor(object? parameter)
+    {
+        switch (parameter?.ToString())
+        {
+            case "IntroAnimation":
+                IntroAnimationDonor = null;
+                break;
+            case "CharacterSelectAnimation":
+                CharacterSelectAnimationDonor = null;
+                break;
+            case "Skill1Donor":
+                Skill1Donor = null;
+                GetSkill2ForSkill1 = false;
+                break;
+            case "Skill2Donor":
+                Skill2Donor = null;
+                GetSkill1ForSkill2 = false;
+                break;
+            case "Blast1Donor":
+                Blast1Donor = null;
+                GetBlast2ForBlast1 = false;
+                GetUltimateForBlast1 = false;
+                break;
+            case "Blast2Donor":
+                Blast2Donor = null;
+                GetBlast1ForBlast2 = false;
+                GetUltimateForBlast2 = false;
+                break;
+            case "UltimateDonor":
+                UltimateDonor = null;
+                break;
+        }
+        Status = "Removed the selected customization field. Existing files were not changed.";
+    }
+
+    public void RefreshSelectedGraphRouteGuidance()
+    {
+        if (Graph.SelectedEdge != null)
+        {
+            RecommendGraphSlot(Graph.SelectedEdge);
+        }
+    }
+
+    private SlotRecommendationResult IncludeDraftGraphOccupancy(TransformationGraphEdge edge, SlotRecommendationResult baseline)
+    {
+        HashSet<(int Panel, int Slot)> draftOccupancy = Graph.Edges
+            .Where(item =>
+                !item.IsRemoved &&
+                item.Id != edge.Id &&
+                item.SourceNodeId.Equals(edge.SourceNodeId, StringComparison.OrdinalIgnoreCase) &&
+                item.Slot is >= 0 and <= 3)
+            .Select(item => (item.Panel, item.Slot))
+            .ToHashSet();
+        bool draftConflict = edge.Slot is >= 0 and <= 3 && draftOccupancy.Contains((edge.Panel, edge.Slot));
+        if (!draftConflict)
+        {
+            return baseline;
+        }
+        HashSet<(int Panel, int Slot)> indexedOccupancy = baseline.Matrix
+            .Where(item => item.State != SlotOccupancyState.Free)
+            .Select(item => (item.Panel, item.Slot))
+            .ToHashSet();
+        SlotCoordinate[] alternatives = (from panel in Enumerable.Range(0, 3)
+                                         from slot in Enumerable.Range(0, 4)
+                                         where !draftOccupancy.Contains((panel, slot)) && !indexedOccupancy.Contains((panel, slot))
+                                         select new SlotCoordinate(panel, slot)).ToArray();
+        SlotCoordinate? recommendation = alternatives.FirstOrDefault(item => item.Panel == edge.Panel) ?? alternatives.FirstOrDefault();
+        string message = $"Conflict: another draft route from {edge.SourceNodeId} already uses Panel {edge.Panel} / Slot {edge.Slot}. " +
+                         (recommendation == null
+                             ? "No free supported slot was found; change the panel or remove a conflicting route."
+                             : $"Use Panel {recommendation.Panel} / Slot {recommendation.Slot}. Export is blocked until the conflict is resolved.");
+        return new SlotRecommendationResult(
+            new SlotCoordinate(edge.Panel, edge.Slot),
+            recommendation,
+            alternatives,
+            baseline.Matrix,
+            RequestedIsOccupied: true,
+            baseline.RequestedIsUnsupported,
+            baseline.IsIndexPartial,
+            message);
     }
 
     private void UseGraphRecommendation(object? parameter)
@@ -2251,6 +2436,7 @@ public sealed class QuickBuildViewModel : INotifyPropertyChanged, IDisposable
                 transformationGraphEdge.IsDirty = true;
                 Status = $"Applied edge recommendation: Panel {transformationGraphEdge.Panel} / Slot {transformationGraphEdge.Slot}.";
                 Graph.NotifySelectedEdgeChanged();
+                RefreshSelectedGraphRouteGuidance();
                 GraphCanvasRefreshHint = Guid.NewGuid();
             }
         }
@@ -2514,6 +2700,37 @@ public sealed class QuickBuildViewModel : INotifyPropertyChanged, IDisposable
         if (e.PropertyName == "VisualRevision")
         {
             MarkDraftChanged();
+            RefreshGraphCharacterCards();
+        }
+        else if (e.PropertyName == "SelectedEdge" && Graph.SelectedEdge != null)
+        {
+            RefreshSelectedGraphRouteGuidance();
+        }
+        else if (e.PropertyName == "StartingNode")
+        {
+            graphCardSignature = string.Empty;
+            RefreshGraphCharacterCards();
+        }
+    }
+
+    private void RefreshGraphCharacterCards()
+    {
+        string signature = string.Join("|", Graph.Nodes.Select(item => item.Id)) + "#" + Graph.StartingNode?.Id;
+        if (string.Equals(signature, graphCardSignature, StringComparison.Ordinal))
+        {
+            return;
+        }
+        graphCardSignature = signature;
+        GraphCharacterCards.Clear();
+        foreach (TransformationGraphNode node in Graph.Nodes)
+        {
+            CharacterSelectionCardViewModel card = new CharacterSelectionCardViewModel(
+                node == Graph.StartingNode ? "Chain start" : "Chain character")
+            {
+                Character = node.Character
+            };
+            GraphCharacterCards.Add(card);
+            _ = ResolveCardAsync(card, node.Character);
         }
     }
 
@@ -2549,7 +2766,7 @@ public sealed class QuickBuildViewModel : INotifyPropertyChanged, IDisposable
         {
             new QuickBuildTaskChoice(QuickBuildTask.CompleteClone, "Create / Clone Character", "Choose a base, define the new identity, preview the complete native clone, then export."),
             new QuickBuildTaskChoice(QuickBuildTask.RenameIdentity, "Rename / Identity", "Create a focused name/form override. Modded rename behavior remains explicitly experimental."),
-            new QuickBuildTaskChoice(QuickBuildTask.CustomizeCharacter, "Customize Character", "Set the documented intro and character-select animation donors without unrelated move fields."),
+            new QuickBuildTaskChoice(QuickBuildTask.CustomizeCharacter, "Customize Character", "Choose intro/select animations and documented Skill, Blast, or Ultimate donors in one focused flow."),
             new QuickBuildTaskChoice(QuickBuildTask.AuraVisuals, "Aura / Visuals", "Only aura and always-aura options are shown in this focused task."),
             new QuickBuildTaskChoice(QuickBuildTask.Transformation, "Transformation", "Choose source and result, then use a validated donor, panel, slot, and optional support."),
             new QuickBuildTaskChoice(QuickBuildTask.TransformationChain, "Transformation Chain Graph", "Build or import branching chains visually. Reverts remain optional."),
@@ -2746,6 +2963,32 @@ public sealed class QuickBuildViewModel : INotifyPropertyChanged, IDisposable
         field = value;
         OnPropertyChanged(name);
         return true;
+    }
+
+    private void SetCustomizeDonor(ref CharacterRecord? field, CharacterRecord? value, string propertyName)
+    {
+        if (SetField(ref field, value, propertyName))
+        {
+            OnPropertyChanged("CustomizeSelectionSummary");
+            MarkDraftChanged();
+        }
+    }
+
+    private void SetCustomizeFlag(ref bool field, bool value, string propertyName)
+    {
+        if (SetField(ref field, value, propertyName))
+        {
+            OnPropertyChanged("CustomizeSelectionSummary");
+            MarkDraftChanged();
+        }
+    }
+
+    private static void AddSelection(List<string> destination, string label, CharacterRecord? donor)
+    {
+        if (donor != null)
+        {
+            destination.Add(label + " ← " + donor.Name);
+        }
     }
 
     private void OnPropertyChanged([CallerMemberName] string? name = null)

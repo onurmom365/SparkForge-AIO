@@ -22,7 +22,7 @@ This identifier records provenance; it does not mean the deleted Git working tre
 - The application XAML resources are semantically identical after XML normalization.
 - `App.xaml` and the application icon are byte-identical after resource extraction.
 - A self-contained `win-x64` publish produced the same 404-file payload count as rc.2. A hidden, isolated portable-mode launch remained running for the full eight-second smoke window.
-- The first replacement regression harness passes 15 of 15 recovery and slot-range checks.
+- The replacement regression harness passes 17 of 17 recovery, slot-range, graph-conflict, and package-overwrite checks.
 - No live game files or installed mods were modified.
 
 The complete 404-file SHA-256 inventory of the immutable release is [`rc2-gold-sha256.txt`](rc2-gold-sha256.txt). The manifest SHA-256 is:
@@ -43,7 +43,7 @@ Key rc.2 hashes:
 - Original comments, local names optimized away by the compiler, source formatting, and project-file metadata cannot be reconstructed exactly from assemblies.
 - Compiler-generated regex and WPF partial artifacts required mechanical source normalization.
 - Recompiled assemblies are not byte-identical to rc.2. Their stable type surfaces and embedded behavior data match; runtime behavior remains the acceptance boundary.
-- The deleted unit/integration test source and development documentation were not present in the GitHub repository or release archive. A 15-check recovery harness now protects JSON, template, schema, graph-import, and slot-range invariants, but the previously reported 215-test coverage must still be rebuilt before a new public release.
+- The deleted unit/integration test source and development documentation were not present in the GitHub repository or release archive. A 17-check recovery harness now protects JSON, template, schema, graph-import, slot-range, draft-conflict, and package-overwrite invariants, but the previously reported 215-test coverage must still be rebuilt before a new public release.
 - Six recompiled BAML streams are not byte-identical because BAML is regenerated. Their decompiled XAML is semantically identical to rc.2.
 
 ## Acceptance rule
