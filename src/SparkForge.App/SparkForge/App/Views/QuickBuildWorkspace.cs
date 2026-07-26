@@ -5,6 +5,7 @@ using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
+using System.Windows.Input;
 using System.Windows.Markup;
 using SparkForge.App.Controls;
 using SparkForge.App.ViewModels;
@@ -122,6 +123,17 @@ public partial class QuickBuildWorkspace : UserControl, IComponentConnector
             quickBuildViewModel2.RefreshSelectedGraphRouteGuidance();
         }
         GraphCanvas.InvalidateVisual();
+    }
+
+    private void RouteEditorPreviewMouseWheel(object sender, MouseWheelEventArgs e)
+    {
+        if (sender is not ScrollViewer viewer)
+        {
+            return;
+        }
+
+        viewer.ScrollToVerticalOffset(viewer.VerticalOffset - e.Delta);
+        e.Handled = true;
     }
 
 }

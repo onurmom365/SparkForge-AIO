@@ -55,6 +55,12 @@ Confirmed working during current testing includes:
 
 Some advanced combinations remain dependent on the installed mods, assets, donors, and loader version.
 
+## Help and interface guidance
+
+- [`docs/USER_GUIDE.md`](docs/USER_GUIDE.md) explains setup, character customization, branching transformation chains, panels, slots, reverts, conflicts, and export.
+- [`docs/UX_EVALUATION.md`](docs/UX_EVALUATION.md) records the native interface rules, completed usability fixes, and prioritized release-polish work.
+- The application includes searchable Field Guide, Tutorial, and FAQ articles under **Resources > Guides & FAQ**.
+
 ## Source recovery
 
 The current source tree was recovered from the published `1.0.0-rc.2` native preview after the original local development checkout was lost. Recovery evidence, limitations, and the immutable release manifest are documented under [`docs/recovery`](docs/recovery).

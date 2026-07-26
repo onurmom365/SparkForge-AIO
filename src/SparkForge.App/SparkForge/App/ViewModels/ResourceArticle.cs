@@ -8,7 +8,7 @@ public sealed record ResourceArticle(string Category, string Title, string Body)
 
     public static IReadOnlyList<ResourceArticle> CreateBuiltIns()
     {
-        return new global::_003C_003Ez__ReadOnlyArray<ResourceArticle>(new ResourceArticle[37]
+        return new global::_003C_003Ez__ReadOnlyArray<ResourceArticle>(new ResourceArticle[41]
         {
             new ResourceArticle("Field Guide", "Field types and enums", "Text, whole numbers, decimal numbers, booleans, arrays, character IDs, and Unreal paths are validated by the action schema. Enum fields accept only the documented choices; Advanced keeps uncertain fields explicitly labeled."),
             new ResourceArticle("Field Guide", "Character and donor IDs", "Character IDs identify roster records. Donor IDs point at vanilla or dependency-provided source behavior; they do not create missing animations or assets. Search the catalog or enter an exact manual ID."),
@@ -26,6 +26,10 @@ public sealed record ResourceArticle(string Category, string Title, string Body)
             new ResourceArticle("Tutorial", "Rename and identity", "Use the vanilla structure for confirmed cases. Modded rename remains variable, so the builder shows an experimental warning and the verified writer preserves a recovery backup."),
             new ResourceArticle("Tutorial", "Focused aura", "Launch Aura / Visuals from a selected character, choose only the intended aura fields, and verify the sparse preview contains no unrelated blast, costume, or audio fields."),
             new ResourceArticle("Tutorial", "Transformation and chain", "Add characters, choose a source and result, connect them, then edit the selected route. Arrange and Fit Graph are optional. Select one node to add only that node's revert footnote. Undo is available for graph edits; Restore returns to the last import/start state."),
+            new ResourceArticle("Tutorial", "Branching transformation chain", "Pin the starting character, connect its first result, then click the character where the next branch begins and choose Use as source. Select the next result and connect it. Click the new line before changing panel, slot, animation, donor, cost, or recovery; the route title identifies the exact line being edited and changes apply immediately."),
+            new ResourceArticle("Tutorial", "Customize move donors", "Choose the character to customize, then choose a donor only inside each move card you want to replace. A nearby substitution checkbox copies a different slot from that same donor, such as donor Skill 2 into target Skill 1. Unselected donors and unchecked substitutions are omitted."),
+            new ResourceArticle("Tutorial", "Route conflicts and scrolling", "The route editor has its own scroll area beside the graph. Hover field labels for help, use Check conflict for the selected panel and slot, and use the suggested free slot when a branch collides. Normal SlotNumber choices are exactly 0 through 3."),
+            new ResourceArticle("Tutorial", "Context help and action status", "Hover an information mark, field label, or explained control for help without leaving the task. After Apply, import, recommendation, validation, or export, read the nearby status card to confirm what changed or why SparkForge refused it."),
             new ResourceArticle("Tutorial", "Reciprocal fusion", "Choose both participants and a result. SparkForge emits two visible reciprocal SetTransformation entries."),
             new ResourceArticle("Tutorial", "Additional Blast", "Choose target, source, slot, and any intentional booleans. Blank optional values are omitted; ambiguous loader behavior remains explicitly warned."),
             new ResourceArticle("Tutorial", "Personalize Attack", "Build through the shared typed schema, inspect the exact JSON, and treat loader behavior as experimental until an independent known-good fixture is available."),

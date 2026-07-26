@@ -228,77 +228,82 @@
             </Border>
             <GroupBox Margin="0,6,0,0" Header="Move donors">
               <StackPanel Margin="8">
-                <TextBlock Style="{StaticResource FieldHelpStyle}" Text="Each row copies that move slot from the selected donor character. These are CustomizeCharacter fields; they do not create a new character." />
-                <Grid>
-                  <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="120" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                  </Grid.ColumnDefinitions>
-                  <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" />
-                  </Grid.RowDefinitions>
-                  <TextBlock Margin="3" VerticalAlignment="Center" FontWeight="SemiBold" Text="Skill 1" />
-                  <StackPanel Grid.Column="1" Margin="3">
-                    <TextBlock Text="{Binding Skill1Donor.Name, TargetNullValue=Not selected}" />
-                    <TextBlock FontFamily="Consolas" FontSize="11" Text="{Binding Skill1Donor.Id}" />
-                  </StackPanel>
-                  <WrapPanel Grid.Column="2">
-                    <Button CommandParameter="Skill1Donor" Content="Choose" Command="{Binding PickCharacterCommand}" />
-                    <Button CommandParameter="Skill1Donor" Content="Clear" Command="{Binding ClearCustomizeDonorCommand}" />
-                  </WrapPanel>
-                  <TextBlock Grid.Row="1" Margin="3" VerticalAlignment="Center" FontWeight="SemiBold" Text="Skill 2" />
-                  <StackPanel Grid.Row="1" Grid.Column="1" Margin="3">
-                    <TextBlock Text="{Binding Skill2Donor.Name, TargetNullValue=Not selected}" />
-                    <TextBlock FontFamily="Consolas" FontSize="11" Text="{Binding Skill2Donor.Id}" />
-                  </StackPanel>
-                  <WrapPanel Grid.Row="1" Grid.Column="2">
-                    <Button CommandParameter="Skill2Donor" Content="Choose" Command="{Binding PickCharacterCommand}" />
-                    <Button CommandParameter="Skill2Donor" Content="Clear" Command="{Binding ClearCustomizeDonorCommand}" />
-                  </WrapPanel>
-                  <TextBlock Grid.Row="2" Margin="3" VerticalAlignment="Center" FontWeight="SemiBold" Text="Blast 1" />
-                  <StackPanel Grid.Row="2" Grid.Column="1" Margin="3">
-                    <TextBlock Text="{Binding Blast1Donor.Name, TargetNullValue=Not selected}" />
-                    <TextBlock FontFamily="Consolas" FontSize="11" Text="{Binding Blast1Donor.Id}" />
-                  </StackPanel>
-                  <WrapPanel Grid.Row="2" Grid.Column="2">
-                    <Button CommandParameter="Blast1Donor" Content="Choose" Command="{Binding PickCharacterCommand}" />
-                    <Button CommandParameter="Blast1Donor" Content="Clear" Command="{Binding ClearCustomizeDonorCommand}" />
-                  </WrapPanel>
-                  <TextBlock Grid.Row="3" Margin="3" VerticalAlignment="Center" FontWeight="SemiBold" Text="Blast 2" />
-                  <StackPanel Grid.Row="3" Grid.Column="1" Margin="3">
-                    <TextBlock Text="{Binding Blast2Donor.Name, TargetNullValue=Not selected}" />
-                    <TextBlock FontFamily="Consolas" FontSize="11" Text="{Binding Blast2Donor.Id}" />
-                  </StackPanel>
-                  <WrapPanel Grid.Row="3" Grid.Column="2">
-                    <Button CommandParameter="Blast2Donor" Content="Choose" Command="{Binding PickCharacterCommand}" />
-                    <Button CommandParameter="Blast2Donor" Content="Clear" Command="{Binding ClearCustomizeDonorCommand}" />
-                  </WrapPanel>
-                  <TextBlock Grid.Row="4" Margin="3" VerticalAlignment="Center" FontWeight="SemiBold" Text="Ultimate" />
-                  <StackPanel Grid.Row="4" Grid.Column="1" Margin="3">
-                    <TextBlock Text="{Binding UltimateDonor.Name, TargetNullValue=Not selected}" />
-                    <TextBlock FontFamily="Consolas" FontSize="11" Text="{Binding UltimateDonor.Id}" />
-                  </StackPanel>
-                  <WrapPanel Grid.Row="4" Grid.Column="2">
-                    <Button CommandParameter="UltimateDonor" Content="Choose" Command="{Binding PickCharacterCommand}" />
-                    <Button CommandParameter="UltimateDonor" Content="Clear" Command="{Binding ClearCustomizeDonorCommand}" />
-                  </WrapPanel>
-                </Grid>
-                <Expander Margin="0,6,0,0" Header="Move-slot substitutions">
-                  <StackPanel Margin="8">
-                    <TextBlock Style="{StaticResource FieldHelpStyle}" Text="Use these only when the donor move should come from a different slot. SparkForge requires the corresponding donor above and writes only checked flags." />
-                    <CheckBox Content="Skill 1: use the selected donor's Skill 2" IsChecked="{Binding GetSkill2ForSkill1}" />
-                    <CheckBox Content="Skill 2: use the selected donor's Skill 1" IsChecked="{Binding GetSkill1ForSkill2}" />
-                    <CheckBox Content="Blast 1: use the selected donor's Blast 2" IsChecked="{Binding GetBlast2ForBlast1}" />
-                    <CheckBox Content="Blast 1: use the selected donor's Ultimate" IsChecked="{Binding GetUltimateForBlast1}" />
-                    <CheckBox Content="Blast 2: use the selected donor's Blast 1" IsChecked="{Binding GetBlast1ForBlast2}" />
-                    <CheckBox Content="Blast 2: use the selected donor's Ultimate" IsChecked="{Binding GetUltimateForBlast2}" />
-                  </StackPanel>
-                </Expander>
+                <TextBlock Style="{StaticResource FieldHelpStyle}" Text="Pick a donor in the move card you are changing. If the move lives in another donor slot, its nearby checkbox changes the source slot without another menu." />
+                <UniformGrid Columns="2">
+                  <Border Margin="3" Padding="9" Style="{DynamicResource CardBorderStyle}">
+                    <StackPanel>
+                      <TextBlock FontWeight="SemiBold" Text="Skill 1" ToolTip="Copies a donor into CustomizeCharacter.Skill1." />
+                      <TextBlock Text="{Binding Skill1Donor.Name, TargetNullValue=Not selected}" TextWrapping="Wrap" />
+                      <TextBlock FontFamily="Consolas" FontSize="11" Text="{Binding Skill1Donor.Id}" />
+                      <WrapPanel>
+                        <Button CommandParameter="Skill1Donor" Content="Choose donor" Command="{Binding PickCharacterCommand}" />
+                        <Button CommandParameter="Skill1Donor" Content="Clear" Command="{Binding ClearCustomizeDonorCommand}" />
+                      </WrapPanel>
+                      <CheckBox Content="Use this donor's Skill 2"
+                                ToolTip="Writes GetSkill2ForSkill1=true. The donor selected directly above remains the source character."
+                                IsChecked="{Binding GetSkill2ForSkill1}" />
+                    </StackPanel>
+                  </Border>
+                  <Border Margin="3" Padding="9" Style="{DynamicResource CardBorderStyle}">
+                    <StackPanel>
+                      <TextBlock FontWeight="SemiBold" Text="Skill 2" ToolTip="Copies a donor into CustomizeCharacter.Skill2." />
+                      <TextBlock Text="{Binding Skill2Donor.Name, TargetNullValue=Not selected}" TextWrapping="Wrap" />
+                      <TextBlock FontFamily="Consolas" FontSize="11" Text="{Binding Skill2Donor.Id}" />
+                      <WrapPanel>
+                        <Button CommandParameter="Skill2Donor" Content="Choose donor" Command="{Binding PickCharacterCommand}" />
+                        <Button CommandParameter="Skill2Donor" Content="Clear" Command="{Binding ClearCustomizeDonorCommand}" />
+                      </WrapPanel>
+                      <CheckBox Content="Use this donor's Skill 1"
+                                ToolTip="Writes GetSkill1ForSkill2=true. The donor selected directly above remains the source character."
+                                IsChecked="{Binding GetSkill1ForSkill2}" />
+                    </StackPanel>
+                  </Border>
+                  <Border Margin="3" Padding="9" Style="{DynamicResource CardBorderStyle}">
+                    <StackPanel>
+                      <TextBlock FontWeight="SemiBold" Text="Blast 1" ToolTip="Copies a donor into CustomizeCharacter.Blast1." />
+                      <TextBlock Text="{Binding Blast1Donor.Name, TargetNullValue=Not selected}" TextWrapping="Wrap" />
+                      <TextBlock FontFamily="Consolas" FontSize="11" Text="{Binding Blast1Donor.Id}" />
+                      <WrapPanel>
+                        <Button CommandParameter="Blast1Donor" Content="Choose donor" Command="{Binding PickCharacterCommand}" />
+                        <Button CommandParameter="Blast1Donor" Content="Clear" Command="{Binding ClearCustomizeDonorCommand}" />
+                      </WrapPanel>
+                      <CheckBox Content="Use this donor's Blast 2"
+                                ToolTip="Writes GetBlast2ForBlast1=true."
+                                IsChecked="{Binding GetBlast2ForBlast1}" />
+                      <CheckBox Content="Use this donor's Ultimate"
+                                ToolTip="Writes GetUltimateForBlast1=true."
+                                IsChecked="{Binding GetUltimateForBlast1}" />
+                    </StackPanel>
+                  </Border>
+                  <Border Margin="3" Padding="9" Style="{DynamicResource CardBorderStyle}">
+                    <StackPanel>
+                      <TextBlock FontWeight="SemiBold" Text="Blast 2" ToolTip="Copies a donor into CustomizeCharacter.Blast2." />
+                      <TextBlock Text="{Binding Blast2Donor.Name, TargetNullValue=Not selected}" TextWrapping="Wrap" />
+                      <TextBlock FontFamily="Consolas" FontSize="11" Text="{Binding Blast2Donor.Id}" />
+                      <WrapPanel>
+                        <Button CommandParameter="Blast2Donor" Content="Choose donor" Command="{Binding PickCharacterCommand}" />
+                        <Button CommandParameter="Blast2Donor" Content="Clear" Command="{Binding ClearCustomizeDonorCommand}" />
+                      </WrapPanel>
+                      <CheckBox Content="Use this donor's Blast 1"
+                                ToolTip="Writes GetBlast1ForBlast2=true."
+                                IsChecked="{Binding GetBlast1ForBlast2}" />
+                      <CheckBox Content="Use this donor's Ultimate"
+                                ToolTip="Writes GetUltimateForBlast2=true."
+                                IsChecked="{Binding GetUltimateForBlast2}" />
+                    </StackPanel>
+                  </Border>
+                  <Border Margin="3" Padding="9" Style="{DynamicResource CardBorderStyle}">
+                    <StackPanel>
+                      <TextBlock FontWeight="SemiBold" Text="Ultimate" ToolTip="Copies a donor into CustomizeCharacter.Ultimate." />
+                      <TextBlock Text="{Binding UltimateDonor.Name, TargetNullValue=Not selected}" TextWrapping="Wrap" />
+                      <TextBlock FontFamily="Consolas" FontSize="11" Text="{Binding UltimateDonor.Id}" />
+                      <WrapPanel>
+                        <Button CommandParameter="UltimateDonor" Content="Choose donor" Command="{Binding PickCharacterCommand}" />
+                        <Button CommandParameter="UltimateDonor" Content="Clear" Command="{Binding ClearCustomizeDonorCommand}" />
+                      </WrapPanel>
+                    </StackPanel>
+                  </Border>
+                </UniformGrid>
               </StackPanel>
             </GroupBox>
             <TextBlock Margin="0,8,0,0" Foreground="{DynamicResource SparkMutedBrush}" Text="Aura-only changes remain in Aura / Visuals. Less common animation, combo, stat, flag, and camera fields remain in Advanced Action Builder." TextWrapping="Wrap" />
@@ -631,7 +636,11 @@
               </Grid.ColumnDefinitions>
               <controls:TransformationGraphCanvas x:Name="GraphCanvas" ConnectionRequested="GraphConnectionRequested" NodeSelected="GraphNodeSelected" EdgeSelected="GraphEdgeSelected" NodeMoveStarted="GraphNodeMoveStarted" MinHeight="500" AutomationProperties.Name="Transformation node and edge graph canvas" Nodes="{Binding Nodes}" Edges="{Binding Edges}" Tag="{Binding VisualRevision}" SelectedNode="{Binding SelectedNode}" SelectedEdge="{Binding SelectedEdge}" />
               <GridSplitter Grid.Column="1" HorizontalAlignment="Stretch" />
-              <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto">
+              <ScrollViewer Grid.Column="2"
+                            Height="500"
+                            VerticalScrollBarVisibility="Auto"
+                            HorizontalScrollBarVisibility="Disabled"
+                            PreviewMouseWheel="RouteEditorPreviewMouseWheel">
                 <StackPanel Margin="10,0,0,0">
                   <TextBlock FontSize="17" FontWeight="SemiBold" Text="{Binding SelectedRouteTitle}" />
                   <TextBlock Style="{StaticResource FieldHelpStyle}" Text="{Binding RouteSelectionGuidance}" />
@@ -642,65 +651,108 @@
                     </StackPanel>
                   </Border>
                   <StackPanel IsEnabled="{Binding HasSelectedEdge}">
-                  <TextBlock FontFamily="Consolas" TextWrapping="Wrap" Text="{Binding SelectedEdge.EntryName}" />
-                  <TextBlock Style="{StaticResource SectionLabelStyle}" Text="Panel" />
-                  <ComboBox DisplayMemberPath="Label" SelectedValuePath="Value" ItemsSource="{Binding Panels}" SelectedValue="{Binding SelectedEdge.Panel}" DropDownOpened="GraphEdgeEditBeginning" SelectionChanged="GraphEdgeFieldChanged" />
-                  <TextBlock Style="{StaticResource FieldHelpStyle}" Text="Panels 0–2 are supported. Any route can use any listed panel; fusion commonly uses Panel 2." />
-                  <TextBlock Style="{StaticResource SectionLabelStyle}" Text="Slot / controller button" />
-                  <ComboBox DisplayMemberPath="Label" SelectedValuePath="Value" ItemsSource="{Binding Slots}" SelectedValue="{Binding SelectedEdge.Slot}" DropDownOpened="GraphEdgeEditBeginning" SelectionChanged="GraphEdgeFieldChanged" />
-                  <TextBlock Style="{StaticResource FieldHelpStyle}" Text="Supported slots are exactly 0–3: Square/X, Triangle/Y, Circle/B, and Cross/A. Out-of-range imports are not occupancy and are never recommended." />
-                  <TextBlock Foreground="{DynamicResource SparkDangerBrush}" FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding SelectedSlotStatus}" Visibility="{Binding SelectedEdgeHasUnsupportedSlot, Converter={StaticResource BoolToVisibility}}" />
-                  <StackPanel Visibility="{Binding DataContext.IsAdvanced, Converter={StaticResource BoolToVisibility}, RelativeSource={RelativeSource AncestorType=UserControl}}">
-                    <TextBlock Foreground="{DynamicResource SparkWarningBrush}" FontWeight="SemiBold" Text="Experimental Advanced override: preserve or type an unsupported slot only after explicit confirmation. It remains excluded from conflict occupancy and recommendations." TextWrapping="Wrap" />
-                    <TextBox Text="{Binding SelectedEdge.Slot, UpdateSourceTrigger=LostFocus}" GotKeyboardFocus="GraphEdgeEditBeginning" LostKeyboardFocus="GraphEdgeTextChanged" />
-                    <CheckBox Content="I explicitly accept this unsupported SlotNumber for graph preview/export" IsChecked="{Binding SelectedEdge.ExperimentalSlotConfirmed}" Visibility="{Binding SelectedEdgeHasUnsupportedSlot, Converter={StaticResource BoolToVisibility}}" PreviewMouseDown="GraphEdgeEditBeginning" />
-                  </StackPanel>
-                  <WrapPanel DataContext="{Binding DataContext, RelativeSource={RelativeSource AncestorType=UserControl}}">
-                    <Button Content="Scan this slot" Command="{Binding RecommendGraphSlotCommand}" CommandParameter="{Binding Graph.SelectedEdge}" />
-                    <Button Content="Use free slot" Command="{Binding UseGraphRecommendationCommand}" CommandParameter="{Binding Graph.SelectedEdge}" />
-                  </WrapPanel>
-                  <TextBlock TextWrapping="Wrap" Text="{Binding SelectedEdge.SlotRecommendation.Message}" />
-                  <TextBlock Style="{StaticResource SectionLabelStyle}" Text="Animation to copy" />
-                  <ComboBox DisplayMemberPath="Label" SelectedValuePath="Value" ItemsSource="{Binding Animations}" SelectedValue="{Binding SelectedEdge.AnimationSelection}" DropDownOpened="GraphEdgeEditBeginning" SelectionChanged="GraphEdgeFieldChanged" />
-                  <TextBlock Style="{StaticResource FieldHelpStyle}" Text="The visible transition animation, using the documented ZeroSpark values." />
-                  <TextBlock Style="{StaticResource SectionLabelStyle}" Text="Animation slot to overwrite" />
-                  <ComboBox DisplayMemberPath="Label" SelectedValuePath="Value" ItemsSource="{Binding OverwriteSlots}" SelectedValue="{Binding SelectedEdge.OverwriteSlot}" DropDownOpened="GraphEdgeEditBeginning" SelectionChanged="GraphEdgeFieldChanged" />
-                  <TextBlock Style="{StaticResource FieldHelpStyle}" Text="Optional, not required: 25 of 80 audited working routes omit this field. New manual routes default to 0; Powering Down reverts use 3." />
-                  <StackPanel DataContext="{Binding DataContext, RelativeSource={RelativeSource AncestorType=UserControl}}">
-                    <TextBlock Style="{StaticResource SectionLabelStyle}" Text="Animation donor preset" />
-                    <DockPanel>
-                      <Button DockPanel.Dock="Right" Content="Apply donor" Command="{Binding ApplyGraphDonorCommand}" CommandParameter="{Binding Graph.SelectedEdge}" />
-                      <ComboBox ItemTemplate="{StaticResource DonorPresetTemplate}" ItemsSource="{Binding TransformationDonors}" SelectedItem="{Binding SelectedGraphDonor}" />
-                    </DockPanel>
-                    <TextBlock Foreground="{DynamicResource SparkWarningBrush}" FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding SelectedGraphDonorCompatibilityMessage}" />
-                  </StackPanel>
-                  <TextBlock Style="{StaticResource SectionLabelStyle}" Text="Support character (optional)" />
-                  <DockPanel>
-                    <Button DockPanel.Dock="Right" Content="Choose character" Command="{Binding PickSupportCharacterCommand}" />
-                    <TextBlock Margin="7" VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding SelectedSupportCharacter}" />
-                  </DockPanel>
-                  <TextBlock Style="{StaticResource FieldHelpStyle}" Text="Used only when this transformation requires a second participant or support character." />
-                  <TextBlock Style="{StaticResource SectionLabelStyle}" Text="Blast stock cost (required for new/edited routes)" />
-                  <ComboBox DisplayMemberPath="Label" SelectedValuePath="Value" ItemsSource="{Binding BlastCosts}" SelectedValue="{Binding SelectedEdge.BlastStockCost}" DropDownOpened="GraphEdgeEditBeginning" SelectionChanged="GraphEdgeFieldChanged" />
-                  <TextBlock Style="{StaticResource FieldHelpStyle}" Text="No Omit choice is offered. Revert routes always use 0." />
-                  <TextBlock Style="{StaticResource SectionLabelStyle}" Text="HP recovery (required for new/edited routes)" />
-                  <ComboBox DisplayMemberPath="Label" SelectedValuePath="Value" ItemsSource="{Binding HpRecoveryChoices}" SelectedValue="{Binding SelectedEdge.HpRecovery}" DropDownOpened="GraphEdgeEditBeginning" SelectionChanged="GraphEdgeFieldChanged" />
-                  <TextBlock Style="{StaticResource FieldHelpStyle}" Text="HP restored after the transformation." />
-                  <CheckBox Content="Add this route without replacing existing routes" IsChecked="{Binding SelectedEdge.AddTransformation}" PreviewMouseDown="GraphEdgeEditBeginning" Click="GraphEdgeBooleanChanged" />
-                  <CheckBox Content="Keep the current costume after transforming" IsChecked="{Binding SelectedEdge.KeepCostume}" PreviewMouseDown="GraphEdgeEditBeginning" Click="GraphEdgeBooleanChanged" />
-                  <Expander Header="Advanced raw donor IDs">
-                    <StackPanel>
-                      <TextBlock Text="Donor character 1" />
-                      <TextBox Text="{Binding SelectedEdge.DonorPart1}" GotKeyboardFocus="GraphEdgeEditBeginning" LostKeyboardFocus="GraphEdgeTextChanged" />
-                      <TextBlock Text="Donor character 2" />
-                      <TextBox Text="{Binding SelectedEdge.DonorPart2}" GotKeyboardFocus="GraphEdgeEditBeginning" LostKeyboardFocus="GraphEdgeTextChanged" />
+                    <TextBlock FontFamily="Consolas" TextWrapping="Wrap" Text="{Binding SelectedEdge.EntryName}" />
+                    <TextBlock Margin="3,0,3,5"
+                               FontSize="11"
+                               Foreground="{DynamicResource SparkMutedBrush}"
+                               Text="Changes below apply immediately to the selected line. Hover an ⓘ for field help."
+                               TextWrapping="Wrap" />
+                    <UniformGrid Columns="2">
+                      <StackPanel Margin="3">
+                        <StackPanel Orientation="Horizontal">
+                          <TextBlock Style="{StaticResource SectionLabelStyle}" Text="Panel" />
+                          <TextBlock Margin="2,8,0,2" Foreground="{DynamicResource SparkAccentBrush}" FontWeight="Bold" Text="ⓘ"
+                                     ToolTip="The transformation-menu panel. ZeroSpark supports Panels 0–2; fusion commonly uses Panel 2, but any route can use any panel." />
+                        </StackPanel>
+                        <ComboBox DisplayMemberPath="Label" SelectedValuePath="Value" ItemsSource="{Binding Panels}" SelectedValue="{Binding SelectedEdge.Panel}" DropDownOpened="GraphEdgeEditBeginning" SelectionChanged="GraphEdgeFieldChanged" />
+                      </StackPanel>
+                      <StackPanel Margin="3">
+                        <StackPanel Orientation="Horizontal">
+                          <TextBlock Style="{StaticResource SectionLabelStyle}" Text="Slot / button" />
+                          <TextBlock Margin="2,8,0,2" Foreground="{DynamicResource SparkAccentBrush}" FontWeight="Bold" Text="ⓘ"
+                                     ToolTip="The button position inside the selected panel: 0 Square/X, 1 Triangle/Y, 2 Circle/B, 3 Cross/A. Imported values outside 0–3 are preserved but unsupported." />
+                        </StackPanel>
+                        <ComboBox DisplayMemberPath="Label" SelectedValuePath="Value" ItemsSource="{Binding Slots}" SelectedValue="{Binding SelectedEdge.Slot}" DropDownOpened="GraphEdgeEditBeginning" SelectionChanged="GraphEdgeFieldChanged" />
+                      </StackPanel>
+                    </UniformGrid>
+                    <TextBlock Foreground="{DynamicResource SparkDangerBrush}" FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding SelectedSlotStatus}" Visibility="{Binding SelectedEdgeHasUnsupportedSlot, Converter={StaticResource BoolToVisibility}}" />
+                    <StackPanel Visibility="{Binding DataContext.IsAdvanced, Converter={StaticResource BoolToVisibility}, RelativeSource={RelativeSource AncestorType=UserControl}}">
+                      <TextBlock Foreground="{DynamicResource SparkWarningBrush}" FontWeight="SemiBold" Text="Experimental Advanced override: preserve or type an unsupported slot only after explicit confirmation. It remains excluded from conflict occupancy and recommendations." TextWrapping="Wrap" />
+                      <TextBox Text="{Binding SelectedEdge.Slot, UpdateSourceTrigger=LostFocus}" GotKeyboardFocus="GraphEdgeEditBeginning" LostKeyboardFocus="GraphEdgeTextChanged" />
+                      <CheckBox Content="I explicitly accept this unsupported SlotNumber for graph preview/export" IsChecked="{Binding SelectedEdge.ExperimentalSlotConfirmed}" Visibility="{Binding SelectedEdgeHasUnsupportedSlot, Converter={StaticResource BoolToVisibility}}" PreviewMouseDown="GraphEdgeEditBeginning" />
                     </StackPanel>
-                  </Expander>
-                  <WrapPanel>
-                    <Button Content="Duplicate route" Command="{Binding DuplicateEdgeCommand}" />
-                    <Button Content="Add reverse route" Command="{Binding ReverseEdgeCommand}" />
-                    <Button Content="Delete route / footnote" Command="{Binding DeleteEdgeCommand}" />
-                  </WrapPanel>
+                    <DockPanel DataContext="{Binding DataContext, RelativeSource={RelativeSource AncestorType=UserControl}}">
+                      <WrapPanel DockPanel.Dock="Left">
+                        <Button Content="Check conflict" ToolTip="Scans the selected panel and slot against routes already in this chain." Command="{Binding RecommendGraphSlotCommand}" CommandParameter="{Binding Graph.SelectedEdge}" />
+                        <Button Content="Use suggested free slot" ToolTip="Applies the first supported free slot from 0–3." Command="{Binding UseGraphRecommendationCommand}" CommandParameter="{Binding Graph.SelectedEdge}" />
+                      </WrapPanel>
+                    </DockPanel>
+                    <TextBlock Margin="3,1,3,4" TextWrapping="Wrap" Text="{Binding SelectedEdge.SlotRecommendation.Message}" />
+                    <UniformGrid Columns="2">
+                      <StackPanel Margin="3">
+                        <StackPanel Orientation="Horizontal">
+                          <TextBlock Style="{StaticResource SectionLabelStyle}" Text="Animation to copy" />
+                          <TextBlock Margin="2,8,0,2" Foreground="{DynamicResource SparkAccentBrush}" FontWeight="Bold" Text="ⓘ"
+                                     ToolTip="The visible transition animation, using the documented ZeroSpark animation values." />
+                        </StackPanel>
+                        <ComboBox DisplayMemberPath="Label" SelectedValuePath="Value" ItemsSource="{Binding Animations}" SelectedValue="{Binding SelectedEdge.AnimationSelection}" DropDownOpened="GraphEdgeEditBeginning" SelectionChanged="GraphEdgeFieldChanged" />
+                      </StackPanel>
+                      <StackPanel Margin="3">
+                        <StackPanel Orientation="Horizontal">
+                          <TextBlock Style="{StaticResource SectionLabelStyle}" Text="Animation slot to overwrite" />
+                          <TextBlock Margin="2,8,0,2" Foreground="{DynamicResource SparkAccentBrush}" FontWeight="Bold" Text="ⓘ"
+                                     ToolTip="Optional. Audited working routes may omit it. New manual routes default to 0; Powering Down reverts use 3." />
+                        </StackPanel>
+                        <ComboBox DisplayMemberPath="Label" SelectedValuePath="Value" ItemsSource="{Binding OverwriteSlots}" SelectedValue="{Binding SelectedEdge.OverwriteSlot}" DropDownOpened="GraphEdgeEditBeginning" SelectionChanged="GraphEdgeFieldChanged" />
+                      </StackPanel>
+                    </UniformGrid>
+                    <Border Margin="3,5" Padding="8" Style="{DynamicResource CardBorderStyle}" DataContext="{Binding DataContext, RelativeSource={RelativeSource AncestorType=UserControl}}">
+                      <StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                          <TextBlock FontWeight="SemiBold" Text="Animation donor preset" />
+                          <TextBlock Margin="5,0,0,0" Foreground="{DynamicResource SparkAccentBrush}" FontWeight="Bold" Text="ⓘ"
+                                     ToolTip="A preset fills the documented donor pair for the selected route. It does not change the source or result character." />
+                        </StackPanel>
+                        <DockPanel>
+                          <Button DockPanel.Dock="Right" Content="Apply donor" ToolTip="Applies this preset to the selected route and reports the result in the status box above." Command="{Binding ApplyGraphDonorCommand}" CommandParameter="{Binding Graph.SelectedEdge}" />
+                          <ComboBox ItemTemplate="{StaticResource DonorPresetTemplate}" ItemsSource="{Binding TransformationDonors}" SelectedItem="{Binding SelectedGraphDonor}" />
+                        </DockPanel>
+                        <TextBlock Foreground="{DynamicResource SparkWarningBrush}" FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding SelectedGraphDonorCompatibilityMessage}" />
+                      </StackPanel>
+                    </Border>
+                    <TextBlock Style="{StaticResource SectionLabelStyle}" Text="Support / absorption victim (optional)"
+                               ToolTip="Used only by experimental transformations that require a second participant, such as Buu/Cell absorb-style routes." />
+                    <DockPanel>
+                      <Button DockPanel.Dock="Right" Content="Choose character" Command="{Binding PickSupportCharacterCommand}" />
+                      <TextBlock Margin="7" VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding SelectedSupportCharacter}" />
+                    </DockPanel>
+                    <UniformGrid Columns="2">
+                      <StackPanel Margin="3">
+                        <TextBlock Style="{StaticResource SectionLabelStyle}" Text="Blast stock cost" ToolTip="Required for new or edited routes. Revert footnotes always use 0." />
+                        <ComboBox DisplayMemberPath="Label" SelectedValuePath="Value" ItemsSource="{Binding BlastCosts}" SelectedValue="{Binding SelectedEdge.BlastStockCost}" DropDownOpened="GraphEdgeEditBeginning" SelectionChanged="GraphEdgeFieldChanged" />
+                      </StackPanel>
+                      <StackPanel Margin="3">
+                        <TextBlock Style="{StaticResource SectionLabelStyle}" Text="HP recovery" ToolTip="Required for new or edited routes. This is the HP restored after transforming." />
+                        <ComboBox DisplayMemberPath="Label" SelectedValuePath="Value" ItemsSource="{Binding HpRecoveryChoices}" SelectedValue="{Binding SelectedEdge.HpRecovery}" DropDownOpened="GraphEdgeEditBeginning" SelectionChanged="GraphEdgeFieldChanged" />
+                      </StackPanel>
+                    </UniformGrid>
+                    <WrapPanel>
+                      <CheckBox Content="Add without replacing" ToolTip="Keeps existing routes when this route is added." IsChecked="{Binding SelectedEdge.AddTransformation}" PreviewMouseDown="GraphEdgeEditBeginning" Click="GraphEdgeBooleanChanged" />
+                      <CheckBox Content="Keep costume" ToolTip="Keeps the current costume after transforming." IsChecked="{Binding SelectedEdge.KeepCostume}" PreviewMouseDown="GraphEdgeEditBeginning" Click="GraphEdgeBooleanChanged" />
+                    </WrapPanel>
+                    <Expander Header="Advanced raw donor IDs">
+                      <StackPanel>
+                        <TextBlock Text="Donor character 1" />
+                        <TextBox Text="{Binding SelectedEdge.DonorPart1}" GotKeyboardFocus="GraphEdgeEditBeginning" LostKeyboardFocus="GraphEdgeTextChanged" />
+                        <TextBlock Text="Donor character 2" />
+                        <TextBox Text="{Binding SelectedEdge.DonorPart2}" GotKeyboardFocus="GraphEdgeEditBeginning" LostKeyboardFocus="GraphEdgeTextChanged" />
+                      </StackPanel>
+                    </Expander>
+                    <WrapPanel>
+                      <Button Content="Duplicate route" ToolTip="Creates a copy that can be assigned a different panel or slot." Command="{Binding DuplicateEdgeCommand}" />
+                      <Button Content="Add reverse route" ToolTip="Creates a full reverse transformation route. Use a revert footnote for a compact Powering Down return instead." Command="{Binding ReverseEdgeCommand}" />
+                      <Button Content="Delete route / footnote" ToolTip="Removes only the currently selected line or revert footnote." Command="{Binding DeleteEdgeCommand}" />
+                    </WrapPanel>
                   </StackPanel>
                   <Expander Header="Preserved entries not shown on the graph">
                     <ItemsControl ItemsSource="{Binding UnmappedEntries}">

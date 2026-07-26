@@ -26,7 +26,9 @@ var tests = new (string Name, Func<Task> Run)[]
     ("Graph generation preserves untouched imported slot four", TestGraphGenerationPreservesSlotFour),
     ("Draft graph slot collisions block export", TestDraftGraphSlotConflict),
     ("Exact Unverum JSON replacement requires explicit approval", TestApprovedPackageJsonUpdate),
-    ("Semantic JSON comparison ignores object instance identity", TestSemanticComparison)
+    ("Semantic JSON comparison ignores object instance identity", TestSemanticComparison),
+    ("Tab headers use a theme-owned readable template", TestThemeOwnedTabHeaders),
+    ("Quick Build keeps donor modifiers adjacent and route scrolling isolated", TestQuickBuildInteractionLayout)
 };
 
 var failures = new List<string>();
@@ -277,6 +279,60 @@ static Task TestSemanticComparison()
     var right = JsonNode.Parse("""{"a":1,"b":{"c":true}}""");
     Assert(JsonSemanticComparer.AreEquivalent(left, right), "Equivalent JSON nodes were not recognized.");
     return Task.CompletedTask;
+}
+
+static Task TestThemeOwnedTabHeaders()
+{
+    var app = ReadRepositoryFile("src", "SparkForge.App", "App.xaml");
+    Assert(app.Contains("<ControlTemplate TargetType=\"{x:Type TabItem}\">", StringComparison.Ordinal),
+        "TabItem still relies on the Windows default control template.");
+    Assert(app.Contains("TextElement.Foreground=\"{TemplateBinding Foreground}\"", StringComparison.Ordinal),
+        "The TabItem template does not explicitly carry the theme foreground into its header.");
+    Assert(app.Contains("Property=\"IsSelected\" Value=\"True\">", StringComparison.Ordinal)
+           && app.Contains("Property=\"IsKeyboardFocusWithin\" Value=\"True\">", StringComparison.Ordinal),
+        "The TabItem template does not cover selected and keyboard-focus states.");
+    return Task.CompletedTask;
+}
+
+static Task TestQuickBuildInteractionLayout()
+{
+    var workspace = ReadRepositoryFile("src", "SparkForge.App", "views", "QuickBuildWorkspace.xaml");
+    Assert(!workspace.Contains("Header=\"Move-slot substitutions\"", StringComparison.Ordinal),
+        "Move substitutions are still buried in a secondary Expander.");
+    foreach (var option in new[]
+             {
+                 "Use this donor's Skill 2",
+                 "Use this donor's Skill 1",
+                 "Use this donor's Blast 2",
+                 "Use this donor's Blast 1",
+                 "Use this donor's Ultimate"
+             })
+    {
+        Assert(workspace.Contains(option, StringComparison.Ordinal), $"The adjacent donor option '{option}' is missing.");
+    }
+
+    Assert(workspace.Contains("PreviewMouseWheel=\"RouteEditorPreviewMouseWheel\"", StringComparison.Ordinal),
+        "The route editor does not isolate its mouse-wheel input.");
+    Assert(workspace.Contains("Height=\"500\"", StringComparison.Ordinal),
+        "The route editor is not constrained to an independent viewport.");
+    return Task.CompletedTask;
+}
+
+static string ReadRepositoryFile(params string[] parts)
+{
+    var directory = new DirectoryInfo(AppContext.BaseDirectory);
+    while (directory is not null)
+    {
+        var candidate = Path.Combine(new[] { directory.FullName }.Concat(parts).ToArray());
+        if (File.Exists(candidate))
+        {
+            return File.ReadAllText(candidate);
+        }
+
+        directory = directory.Parent;
+    }
+
+    throw new FileNotFoundException($"Could not locate repository file '{Path.Combine(parts)}'.");
 }
 
 static CharacterRecord Character(string id, string name)

@@ -229,14 +229,57 @@
       <Style x:Key="{x:Type TabItem}" TargetType="{x:Type TabItem}">
         <Setter Property="Foreground" Value="{DynamicResource SparkTextBrush}" />
         <Setter Property="Background" Value="{DynamicResource SparkSubtleBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource SparkBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Margin" Value="0,0,2,0" />
+        <Setter Property="Padding" Value="11,6" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="Template">
+          <Setter.Value>
+            <ControlTemplate TargetType="{x:Type TabItem}">
+              <Border x:Name="HeaderShell"
+                      Padding="{TemplateBinding Padding}"
+                      Background="{TemplateBinding Background}"
+                      BorderBrush="{TemplateBinding BorderBrush}"
+                      BorderThickness="{TemplateBinding BorderThickness}"
+                      CornerRadius="4,4,0,0"
+                      SnapsToDevicePixels="True">
+                <ContentPresenter HorizontalAlignment="Center"
+                                  VerticalAlignment="Center"
+                                  ContentSource="Header"
+                                  RecognizesAccessKey="True"
+                                  TextElement.Foreground="{TemplateBinding Foreground}" />
+              </Border>
+              <ControlTemplate.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                  <Setter TargetName="HeaderShell" Property="Background" Value="{DynamicResource SparkSelectionBrush}" />
+                  <Setter Property="Foreground" Value="{DynamicResource SparkSelectionTextBrush}" />
+                </Trigger>
+                <Trigger Property="IsSelected" Value="True">
+                  <Setter TargetName="HeaderShell" Property="Background" Value="{DynamicResource SparkSurfaceBrush}" />
+                  <Setter TargetName="HeaderShell" Property="BorderBrush" Value="{DynamicResource SparkAccentBrush}" />
+                  <Setter Property="Foreground" Value="{DynamicResource SparkTextBrush}" />
+                  <Setter Property="Panel.ZIndex" Value="10" />
+                </Trigger>
+                <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                  <Setter TargetName="HeaderShell" Property="BorderBrush" Value="{DynamicResource SparkAccentBrush}" />
+                </Trigger>
+                <Trigger Property="IsEnabled" Value="False">
+                  <Setter Property="Foreground" Value="{DynamicResource SparkDisabledTextBrush}" />
+                  <Setter TargetName="HeaderShell" Property="Opacity" Value="0.72" />
+                </Trigger>
+              </ControlTemplate.Triggers>
+            </ControlTemplate>
+          </Setter.Value>
+        </Setter>
         <Style.Triggers>
           <Trigger Property="UIElement.IsMouseOver" Value="True">
             <Setter Property="Foreground" Value="{DynamicResource SparkSelectionTextBrush}" />
             <Setter Property="Background" Value="{DynamicResource SparkSelectionBrush}" />
           </Trigger>
           <Trigger Property="IsSelected" Value="True">
-            <Setter Property="Foreground" Value="{DynamicResource SparkInputTextBrush}" />
-            <Setter Property="Background" Value="{DynamicResource SparkInputBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource SparkTextBrush}" />
+            <Setter Property="Background" Value="{DynamicResource SparkSurfaceBrush}" />
           </Trigger>
         </Style.Triggers>
       </Style>
