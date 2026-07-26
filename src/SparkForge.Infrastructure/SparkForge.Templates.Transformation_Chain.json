@@ -13,16 +13,16 @@
       "ConsumeBlastStock": 1,
       "HPRecovery": 0.0
     },
-    "SetTransformation(Form2ToBaseRevert)": {
+    "SetTransformation(Form2ToForm3)": {
       "TargetCharacterID": "INPUT_FORM_2_ID",
-      "SlotNumber": 0,
+      "SlotNumber": 1,
       "Panel": 1,
-      "SelectAnimationToCopy": 3,
-      "CopyPart1TransformationAnimationFrom": "0000_00",
-      "CopyPart2TransformationAnimationFrom": "0000_00",
-      "AnimationSlotToOverwrite": 3,
-      "ResultingCharacter": "INPUT_FORM_1_ID",
-      "ConsumeBlastStock": 0,
+      "SelectAnimationToCopy": 1,
+      "CopyPart1TransformationAnimationFrom": "INPUT_SECOND_DONOR_1",
+      "CopyPart2TransformationAnimationFrom": "INPUT_SECOND_DONOR_2",
+      "AnimationSlotToOverwrite": 1,
+      "ResultingCharacter": "INPUT_FORM_3_ID",
+      "ConsumeBlastStock": 1,
       "HPRecovery": 0.0
     }
   }

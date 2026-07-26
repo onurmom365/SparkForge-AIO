@@ -133,6 +133,7 @@
                     <TextBlock FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Text="{Binding Name}" />
                     <TextBlock Foreground="{DynamicResource SparkMutedBrush}" TextTrimming="CharacterEllipsis" Text="{Binding Form}" />
                     <TextBlock Margin="0,2,0,0" FontFamily="Consolas" FontSize="11" TextTrimming="CharacterEllipsis" Text="{Binding Id}" />
+                    <TextBlock Margin="0,2,0,0" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource SparkAccentBrush}" Text="{Binding RosterLabel}" />
                   </StackPanel>
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
@@ -143,6 +144,9 @@
             <StackPanel Margin="8,0,0,0">
               <TextBlock FontSize="21" FontWeight="SemiBold" Text="{Binding SelectedCharacter.Name, TargetNullValue=Select a character}" />
               <TextBlock FontFamily="Consolas" FontSize="15" Text="{Binding SelectedCharacter.Id}" />
+              <Border HorizontalAlignment="Left" Margin="0,5,0,0" Padding="8,2" Background="{DynamicResource SparkSubtleBrush}" CornerRadius="9">
+                <TextBlock FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource SparkAccentBrush}" Text="{Binding SelectedCharacter.RosterLabel}" />
+              </Border>
               <Border Margin="0,10" Padding="10" Style="{DynamicResource CardBorderStyle}">
                 <Grid>
                   <Grid.ColumnDefinitions>

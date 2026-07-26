@@ -14,6 +14,7 @@
     <WrapPanel Grid.Row="1" Margin="0,8">
       <TextBlock Margin="3,7" Foreground="{DynamicResource SparkMutedBrush}" Text="Show:" />
       <CheckBox Content="Vanilla" IsChecked="{Binding IncludeVanilla}" />
+      <CheckBox Content="DLC" IsChecked="{Binding IncludeDlc}" />
       <CheckBox Content="Modded / custom" IsChecked="{Binding IncludeModded}" />
       <CheckBox Content="Hidden" IsChecked="{Binding IncludeHidden}" />
       <CheckBox Content="Chrono" IsChecked="{Binding IncludeChrono}" />
@@ -34,6 +35,7 @@
                 <TextBlock DockPanel.Dock="Right" Margin="10,0,0,0" FontSize="11" Foreground="{DynamicResource SparkMutedBrush}" Text="{Binding Source}" />
                 <TextBlock FontFamily="Consolas" TextTrimming="CharacterEllipsis" Text="{Binding Id}" />
               </DockPanel>
+              <TextBlock Margin="0,2,0,0" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource SparkAccentBrush}" Text="{Binding RosterLabel}" />
             </StackPanel>
           </DataTemplate>
         </ItemsControl.ItemTemplate>
@@ -64,6 +66,9 @@
           <TextBlock Margin="0,8,0,0" FontSize="20" FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding SelectedCharacter.Name}" />
           <TextBlock Margin="0,3,0,0" TextWrapping="Wrap" Text="{Binding SelectedCharacter.Form, StringFormat=Form: {0}}" />
           <TextBlock Margin="0,3,0,0" FontFamily="Consolas" Text="{Binding SelectedCharacter.Id, StringFormat=ID: {0}}" />
+          <Border HorizontalAlignment="Left" Margin="0,5,0,0" Padding="8,2" Background="{DynamicResource SparkSubtleBrush}" CornerRadius="9">
+            <TextBlock FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource SparkAccentBrush}" Text="{Binding SelectedCharacter.RosterLabel}" />
+          </Border>
           <TextBlock Margin="0,3,0,0" Text="{Binding SelectedCharacter.Source, StringFormat=Catalog: {0}}" />
           <Border HorizontalAlignment="Left" Margin="0,6,0,0" Padding="7,2" Background="{DynamicResource SparkSubtleBrush}" CornerRadius="9">
             <TextBlock FontSize="11" Foreground="{DynamicResource SparkMutedBrush}" Text="{Binding PortraitSource}" />

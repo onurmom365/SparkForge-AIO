@@ -1,6 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using SparkForge.Core.Json;
 
 namespace SparkForge.Core.Contracts;
@@ -8,6 +11,15 @@ namespace SparkForge.Core.Contracts;
 public sealed class QuickBuildSession
 {
     private readonly Dictionary<string, string> values = new Dictionary<string, string>(StringComparer.Ordinal);
+
+    private readonly List<QuickBuildSection> completedSections = new List<QuickBuildSection>();
+
+    private BuilderPreview? currentPreview;
+
+    private static readonly JsonSerializerOptions PreviewOptions = new JsonSerializerOptions
+    {
+        WriteIndented = true
+    };
 
     public QuickBuildTask Task { get; private set; }
 
@@ -19,7 +31,11 @@ public sealed class QuickBuildSession
 
     public IReadOnlyDictionary<string, string> Values => values;
 
-    public BuilderPreview? GeneratedPreview { get; private set; }
+    public BuilderPreview? GeneratedPreview => ComposePreview();
+
+    public BuilderPreview? CurrentPreview => currentPreview;
+
+    public IReadOnlyList<QuickBuildSection> CompletedSections => completedSections;
 
     public IReadOnlyList<ConflictRecord> LiveConflicts { get; private set; } = Array.Empty<ConflictRecord>();
 
@@ -47,7 +63,7 @@ public sealed class QuickBuildSession
         if (Task != task)
         {
             Task = task;
-            GeneratedPreview = null;
+            currentPreview = null;
             IsDirty = true;
         }
     }
@@ -57,7 +73,7 @@ public sealed class QuickBuildSession
         PrimaryCharacter = primary;
         SecondaryCharacter = secondary;
         ResultCharacter = result;
-        GeneratedPreview = null;
+        currentPreview = null;
         IsDirty = true;
     }
 
@@ -72,7 +88,7 @@ public sealed class QuickBuildSession
         {
             values[key] = value.Trim();
         }
-        GeneratedPreview = null;
+        currentPreview = null;
         IsDirty = true;
     }
 
@@ -83,7 +99,47 @@ public sealed class QuickBuildSession
 
     public void SetGeneratedPreview(BuilderPreview preview)
     {
-        GeneratedPreview = preview ?? throw new ArgumentNullException("preview");
+        currentPreview = preview ?? throw new ArgumentNullException("preview");
+        IsDirty = true;
+    }
+
+    public void CommitGeneratedPreview(string label, QuickBuildTask task, string? targetCharacterId)
+    {
+        if (currentPreview == null)
+        {
+            throw new InvalidOperationException("Generate a valid section preview before adding it to the build.");
+        }
+        if (!currentPreview.IsValid)
+        {
+            throw new InvalidOperationException("An invalid section cannot be added to the build.");
+        }
+
+        completedSections.Add(new QuickBuildSection(
+            string.IsNullOrWhiteSpace(label) ? task.ToString() : label.Trim(),
+            task,
+            string.IsNullOrWhiteSpace(targetCharacterId) ? null : targetCharacterId.Trim(),
+            currentPreview));
+        currentPreview = null;
+        IsDirty = true;
+    }
+
+    public bool RemoveLastCompletedSection()
+    {
+        if (completedSections.Count == 0)
+        {
+            return false;
+        }
+
+        completedSections.RemoveAt(completedSections.Count - 1);
+        currentPreview = null;
+        IsDirty = true;
+        return true;
+    }
+
+    public void ClearCompletedSections()
+    {
+        completedSections.Clear();
+        currentPreview = null;
         IsDirty = true;
     }
 
@@ -106,5 +162,63 @@ public sealed class QuickBuildSession
         HasBeenExported = true;
         ExportedAtUtc = DateTimeOffset.UtcNow;
         IsDirty = false;
+    }
+
+    private BuilderPreview? ComposePreview()
+    {
+        BuilderPreview[] previews = completedSections.Select(section => section.Preview)
+            .Concat(currentPreview == null ? Array.Empty<BuilderPreview>() : new[] { currentPreview })
+            .ToArray();
+        if (previews.Length == 0)
+        {
+            return null;
+        }
+
+        List<BuiltActionEntry> entries = new List<BuiltActionEntry>();
+        List<string> warnings = new List<string>();
+        List<string> errors = new List<string>();
+        JsonObject document = new JsonObject { ["ZeroSparkVersion"] = 1 };
+        HashSet<string> usedAddresses = new HashSet<string>(StringComparer.Ordinal);
+
+        foreach (BuilderPreview preview in previews)
+        {
+            warnings.AddRange(preview.Warnings);
+            errors.AddRange(preview.Errors);
+            foreach (BuiltActionEntry source in preview.Entries)
+            {
+                string entryName = UniqueEntryName(source.GroupName, source.EntryName, usedAddresses);
+                BuiltActionEntry entry = source with
+                {
+                    EntryName = entryName,
+                    Value = (JsonObject)source.Value.DeepClone()
+                };
+                entries.Add(entry);
+
+                if (document[entry.GroupName] is not JsonObject group)
+                {
+                    group = new JsonObject();
+                    document[entry.GroupName] = group;
+                }
+                group[entry.EntryName] = entry.Value.DeepClone();
+            }
+        }
+
+        return new BuilderPreview(
+            entries,
+            document,
+            document.ToJsonString(PreviewOptions),
+            warnings.Distinct(StringComparer.Ordinal).ToArray(),
+            errors.Distinct(StringComparer.Ordinal).ToArray());
+    }
+
+    private static string UniqueEntryName(string groupName, string requestedName, ISet<string> usedAddresses)
+    {
+        string candidate = requestedName;
+        int suffix = 2;
+        while (!usedAddresses.Add(groupName + "\u001f" + candidate))
+        {
+            candidate = requestedName + "_" + suffix++;
+        }
+        return candidate;
     }
 }

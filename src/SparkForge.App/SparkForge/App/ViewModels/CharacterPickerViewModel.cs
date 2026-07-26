@@ -38,6 +38,8 @@ public sealed class CharacterPickerViewModel : INotifyPropertyChanged
 
     private bool includeModded = true;
 
+    private bool includeDlc = true;
+
     private bool includeHidden = true;
 
     private bool includeChrono = true;
@@ -163,6 +165,21 @@ public sealed class CharacterPickerViewModel : INotifyPropertyChanged
         }
     }
 
+    public bool IncludeDlc
+    {
+        get
+        {
+            return includeDlc;
+        }
+        set
+        {
+            if (SetField(ref includeDlc, value, "IncludeDlc"))
+            {
+                Filter();
+            }
+        }
+    }
+
     public bool IncludeHidden
     {
         get
@@ -220,7 +237,16 @@ public sealed class CharacterPickerViewModel : INotifyPropertyChanged
     {
         string selectedId = SelectedCharacter?.Id;
         Results.Clear();
-        foreach (CharacterRecord item in catalogService.Search(catalog, new CharacterSearchQuery(SearchText, null, IncludeVanilla, IncludeModded, IncludeHidden, IncludeChrono, 1000)))
+        foreach (CharacterRecord item in catalogService.Search(
+                     catalog,
+                     new CharacterSearchQuery(
+                         SearchText,
+                         IncludeVanilla: IncludeVanilla,
+                         IncludeModded: IncludeModded,
+                         IncludeHidden: IncludeHidden,
+                         IncludeChrono: IncludeChrono,
+                         MaximumResults: 1000,
+                         IncludeDlc: IncludeDlc)))
         {
             Results.Add(item);
         }

@@ -4,7 +4,9 @@ using SparkForge.Core.Contracts;
 using SparkForge.Core.Json;
 using SparkForge.Core.Packages;
 using SparkForge.Core.Schemas;
+using SparkForge.Core.Settings;
 using SparkForge.Infrastructure.Builders;
+using SparkForge.Infrastructure.Characters;
 using SparkForge.Infrastructure.Diagnostics;
 using SparkForge.Infrastructure.Packages;
 
@@ -15,7 +17,11 @@ var tests = new (string Name, Func<Task> Run)[]
     ("UTF-16 LE with BOM round-trips", TestUtf16RoundTrip),
     ("Unique entry names are deterministic", TestUniqueEntryNames),
     ("All embedded templates load", TestTemplates),
+    ("Transformation templates separate chains from reverts", TestTransformationTemplates),
     ("Customize schema exposes requested animation and move donors", TestCustomizeSchema),
+    ("Sparse builders omit blank optional move fields", TestSparseCustomizeOutput),
+    ("Quick Build composes sections into one document", TestQuickBuildComposition),
+    ("Roster classification separates vanilla DLC and mods", TestRosterClassification),
     ("Simple slot matrix is exactly panels 0-2 and slots 0-3", TestSlotMatrix),
     ("Supported slot zero remains supported", TestSupportedSlot),
     ("Slot four is invalid and receives a supported recommendation", TestInvalidSlotFour),
@@ -110,13 +116,35 @@ static async Task TestTemplates()
 {
     var documents = new JsonDocumentService();
     var templates = new BuiltInTemplateCatalog(documents);
-    Assert(templates.Templates.Count == 10, "The embedded template catalog does not contain ten templates.");
+    Assert(templates.Templates.Count == 11, "The embedded template catalog does not contain eleven templates.");
     foreach (var descriptor in templates.Templates)
     {
         var result = await templates.CreateDocumentAsync(
             new PackageStarterSource(PackageStarterKind.BuiltInTemplate, descriptor.Id));
         Assert(result.RequiredEntries.Count > 0, $"Template '{descriptor.DisplayName}' did not insert an action entry.");
     }
+}
+
+static async Task TestTransformationTemplates()
+{
+    var documents = new JsonDocumentService();
+    var templates = new BuiltInTemplateCatalog(documents);
+    var chain = await templates.CreateDocumentAsync(
+        new PackageStarterSource(PackageStarterKind.BuiltInTemplate, BuiltInTemplateId.TransformationChain));
+    var withRevert = await templates.CreateDocumentAsync(
+        new PackageStarterSource(PackageStarterKind.BuiltInTemplate, BuiltInTemplateId.TransformationWithRevert));
+
+    Assert(chain.RequiredEntries.Count == 2, "The chain starter must contain two forward transformation entries.");
+    Assert(
+        chain.RequiredEntries.All(address => !address.EntryName.Contains("Revert", StringComparison.OrdinalIgnoreCase)),
+        "The forward chain starter still contains a revert entry.");
+    Assert(
+        withRevert.RequiredEntries.Count == 2
+        && withRevert.RequiredEntries.Any(address => address.EntryName.Contains("Revert", StringComparison.OrdinalIgnoreCase)),
+        "The transformation-plus-revert starter does not contain its explicit reverse route.");
+    Assert(
+        !withRevert.Document.Root.ToJsonString().Contains("\"0000_00\"", StringComparison.Ordinal),
+        "The transformation-plus-revert starter carries a real donor ID instead of a blank placeholder.");
 }
 
 static Task TestCustomizeSchema()
@@ -132,6 +160,82 @@ static Task TestCustomizeSchema()
         ZeroSparkActionSchemas.All.SelectMany(item => item.Fields).Any(item => item.JsonName == "CharacterSelectAnimation"),
         "The documented action schemas are missing CharacterSelectAnimation.");
     return Task.CompletedTask;
+}
+
+static Task TestSparseCustomizeOutput()
+{
+    var builder = new SchemaActionBuilderService(new JsonDocumentService());
+    var preview = builder.Build(
+        new ActionBuildRequest(
+            "CustomizeCharacter",
+            "QuickBuild",
+            "CustomizeCharacter(Sparse)",
+            new Dictionary<string, JsonNode?>
+            {
+                ["TargetCharacterID"] = "0000_00",
+                ["Blast1"] = "0000_01",
+                ["Blast2"] = string.Empty,
+                ["Ultimate"] = null
+            }));
+
+    Assert(preview.IsValid, "The sparse CustomizeCharacter preview was invalid.");
+    var entry = preview.Entries.Single().Value;
+    Assert(entry["Blast1"]?.GetValue<string>() == "0000_01", "The selected Blast1 donor was not emitted.");
+    Assert(!entry.ContainsKey("Blast2"), "Blank Blast2 was emitted instead of being omitted.");
+    Assert(!entry.ContainsKey("Ultimate"), "Null Ultimate was emitted instead of being omitted.");
+    return Task.CompletedTask;
+}
+
+static Task TestQuickBuildComposition()
+{
+    static BuilderPreview Section(string entryName, string fieldName, string fieldValue)
+    {
+        var value = new JsonObject
+        {
+            ["Action"] = "SetUIData",
+            ["TargetCharacterID"] = "0000_00",
+            [fieldName] = fieldValue
+        };
+        var entry = new BuiltActionEntry("Combined", entryName, "SetUIData", value);
+        var document = new JsonObject
+        {
+            ["ZeroSparkVersion"] = 1,
+            ["Combined"] = new JsonObject { [entryName] = value.DeepClone() }
+        };
+        return new BuilderPreview(new[] { entry }, document, document.ToJsonString(), Array.Empty<string>(), Array.Empty<string>());
+    }
+
+    var session = new QuickBuildSession();
+    session.SetGeneratedPreview(Section("CharacterChange", "IconPath", "first"));
+    session.CommitGeneratedPreview("Costume / UI", QuickBuildTask.CostumeUi, "0000_00");
+    session.SetGeneratedPreview(Section("CharacterChange", "CharacterSelectAnimation", "0000_01"));
+    session.CommitGeneratedPreview("Customize", QuickBuildTask.CustomizeCharacter, "0000_00");
+
+    var combined = session.GeneratedPreview;
+    Assert(combined is not null && combined.Entries.Count == 2, "Completed sections were not composed into one preview.");
+    Assert(combined!.Document["Combined"] is JsonObject group && group.Count == 2, "The combined JSON does not contain both sections.");
+    Assert(
+        combined.Entries.Select(entry => entry.EntryName).SequenceEqual(new[] { "CharacterChange", "CharacterChange_2" }),
+        "Duplicate entry names were not resolved deterministically while composing sections.");
+    return Task.CompletedTask;
+}
+
+static async Task TestRosterClassification()
+{
+    var service = new CharacterCatalogService(new JsonDocumentService());
+    var catalog = await service.LoadAsync(new SparkForgeSettings());
+    Assert(catalog.Characters.Single(item => item.Id == "0000_00").RosterKind == CharacterRosterKind.Vanilla,
+        "A base-game character was not tagged Vanilla.");
+    Assert(catalog.Characters.Single(item => item.Id == "3000_00").RosterKind == CharacterRosterKind.Dlc,
+        "A known released DLC character was not tagged DLC.");
+    Assert(service.CreateManual("3999_99", "Future or mod character").RosterKind == CharacterRosterKind.Mod,
+        "An unknown/manual character was not tagged Mod.");
+
+    var onlyDlc = service.Search(
+        catalog,
+        new CharacterSearchQuery(IncludeVanilla: false, IncludeModded: false, IncludeDlc: true, MaximumResults: 2000));
+    Assert(onlyDlc.Count > 0 && onlyDlc.All(item => item.RosterKind == CharacterRosterKind.Dlc),
+        "The DLC-only character filter returned another roster type.");
 }
 
 static Task TestSlotMatrix()
@@ -297,6 +401,17 @@ static Task TestThemeOwnedTabHeaders()
 static Task TestQuickBuildInteractionLayout()
 {
     var workspace = ReadRepositoryFile("src", "SparkForge.App", "views", "QuickBuildWorkspace.xaml");
+    Assert(workspace.Contains("What would you like to build?", StringComparison.Ordinal),
+        "Quick Build does not present the compact task launcher.");
+    Assert(!workspace.Contains("Width=\"240\"", StringComparison.Ordinal),
+        "Quick Build still contains the old fixed-width navigation rail.");
+    Assert(workspace.Contains("Customize more?", StringComparison.Ordinal)
+           && workspace.Contains("Done — review &amp; export", StringComparison.Ordinal),
+        "Quick Build does not offer one-session follow-on customization.");
+    foreach (var fusionStep in new[] { "Next: fusion result", "Next: fusion options", "Create fusion section" })
+    {
+        Assert(workspace.Contains(fusionStep, StringComparison.Ordinal), $"The Fusion wizard is missing '{fusionStep}'.");
+    }
     Assert(!workspace.Contains("Header=\"Move-slot substitutions\"", StringComparison.Ordinal),
         "Move substitutions are still buried in a secondary Expander.");
     foreach (var option in new[]

@@ -26,6 +26,11 @@ This evaluation is based on the recovered native source, the current Quick Build
 - Reorganized chain route fields into compact pairs: panel/slot, animation/overwrite, and blast cost/HP recovery.
 - Added contextual hover help to ambiguous chain fields and donor actions.
 - Constrained the route editor to the graph viewport and captured its mouse wheel so route scrolling no longer moves the surrounding Quick Build page.
+- Replaced the Quick Build task rail with a large, compact workflow launcher.
+- Added four-screen Fusion and Clone guidance with one decision group per screen.
+- Added a composable build session: completed sections can flow into optional aura, attack, animation, costume/UI, audio, or transformation work and export as one sparse JSON.
+- Added Vanilla, DLC, and Mod tags to catalog results, character cards, and the picker.
+- Split the redundant transformation example into a two-link forward chain and a separate transformation-with-revert starter.
 - Added this evaluation and a task-oriented user guide.
 
 ## Priority findings
@@ -44,7 +49,7 @@ This evaluation is based on the recovered native source, the current Quick Build
 | Area | Current friction | Recommended change |
 |---|---|---|
 | First run | Optional dependency paths are discoverable but newcomers must know to visit Settings. | Offer a dismissible first-run setup wizard: detect paths, explain optional integrations, test selected locations, finish with Refresh Catalog. Keep a **Run setup again** action in Settings. |
-| Quick Build entry | A long flat task list makes the product look larger than the next task. | Group tasks into **Common**, **Characters & visuals**, **Transformations**, and **Advanced**. Show recently used tasks first without hiding the full list. |
+| Quick Build entry | A long flat task list made the product look larger than the next task. | **Implemented:** large workflow cards replace the rail and carry visible task categories. The current combined-build count stays visible. |
 | Main window help | Static audit found 143 button/input declarations in `MainWindow.xaml` but only 16 explicit tooltips. | Add field-specific help to destructive, path, template, diagnostics, and package actions first. Do not add tooltips that merely repeat a button label. |
 | Character picker | Filters, results, preview, and manual IDs compete for space. | Put search and source filters in one compact header; keep manual ID as an always-visible fallback row; add a right-click action menu for common destinations. |
 | Character page | Eleven actions compete equally after selecting a character. | Group into **Create**, **Change**, and **Connect**; make the last-used or recommended action primary while keeping every action one click away. |
@@ -65,13 +70,13 @@ This evaluation is based on the recovered native source, the current Quick Build
 
 ## Wizard guidance
 
-A Windows-style wizard helps when steps have real prerequisites or a safe order. It should be used for:
+A Windows-style wizard helps when steps have real prerequisites or a safe order. It is now used for Clone and Fusion, and remains appropriate for:
 
 - first-run dependency discovery;
 - the first package/export setup;
-- an optional beginner transformation or fusion walkthrough.
+- an optional beginner transformation walkthrough.
 
-It should not replace the normal Quick Build workspace. Repeat users benefit from seeing source, result, route, status, and preview together. A good compromise is a **Guided** banner with one highlighted next action and a **Show all fields** escape, rather than a modal page sequence for every edit.
+It does not replace the normal Quick Build workspace. Repeat users can enter any focused tool from the launcher, while guided Clone and Fusion keep their prerequisite order. Both paths end in the same combined-build review and export surface.
 
 ## Documentation model
 

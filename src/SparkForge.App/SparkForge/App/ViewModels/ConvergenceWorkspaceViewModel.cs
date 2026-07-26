@@ -2891,6 +2891,7 @@ public sealed class ConvergenceWorkspaceViewModel : INotifyPropertyChanged, IDis
                     BuiltInTemplateId.CompleteClone => QuickBuildTask.CompleteClone,
                     BuiltInTemplateId.Customize => QuickBuildTask.CustomizeCharacter,
                     BuiltInTemplateId.Transformation => QuickBuildTask.Transformation,
+                    BuiltInTemplateId.TransformationWithRevert => QuickBuildTask.Transformation,
                     BuiltInTemplateId.TransformationChain => QuickBuildTask.TransformationChain,
                     BuiltInTemplateId.ReciprocalFusion => QuickBuildTask.Fusion,
                     BuiltInTemplateId.AdditionalBlast => QuickBuildTask.AdditionalBlast,

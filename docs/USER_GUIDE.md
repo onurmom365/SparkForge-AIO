@@ -21,6 +21,23 @@ Open **Settings** and review discovered paths. ZeroSpark-compatible JSON work do
 
 Configure only integrations you use, then refresh the character catalog and JSON index.
 
+## Build one combined JSON
+
+Open **Quick Build** and choose a large workflow button. The old task rail is not part of the completion path.
+
+Fusion and Clone use four short screens:
+
+1. choose the required character or characters;
+2. choose the result or new identity;
+3. review the relevant options;
+4. add the section, then either finish or choose **Customize more?**
+
+Follow-up changes are added to the same in-memory document. A fusion follow-up targets the fusion result, and a clone follow-up targets the newly created clone; recipe characters are not changed. Common follow-ups include aura, attacks, intro/select animations, costume/UI, audio, and transformations.
+
+Use **Undo last section** to remove the most recently added in-memory section. **Start new** clears the combined build only after the user chooses it; opening another Quick Build tool does not discard completed sections.
+
+A blank optional field is omitted. For example, choosing only Blast 1 does not add an empty Blast 2 or Ultimate field. Required fields and fields with established mandatory defaults are still emitted and validated.
+
 ## Customize a character
 
 **Quick Build > Customize Character** edits the selected target; it does not create a result character.
@@ -106,6 +123,7 @@ Saving over an existing working document uses the guarded persistence path. Back
 ## Where to find help
 
 - **Templates & JSON examples** contains clean starting structures and template actions.
+- **Transformation Chain** is a two-link forward chain starter. **Transformation + Revert** is the separate forward-and-return example.
 - **Guides & FAQ** is searchable by field name, task, error text, or concept.
 - **Donor Library** explains built-in donor pairs and compatibility notes.
 - **Diagnostics** checks conflicts, duplicates, transform maps, readiness, and icon paths.

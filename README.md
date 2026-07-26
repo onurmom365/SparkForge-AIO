@@ -53,12 +53,15 @@ Confirmed working during current testing includes:
 - Unverum and Direct ZeroSpark output; and
 - conflict and diagnostic tools.
 
+Quick Build can compose several selected changes into one sparse JSON before export. Fusion and Clone use a short guided flow, then offer optional result-character customization without saving and reopening an intermediate file.
+
 Some advanced combinations remain dependent on the installed mods, assets, donors, and loader version.
 
 ## Help and interface guidance
 
 - [`docs/USER_GUIDE.md`](docs/USER_GUIDE.md) explains setup, character customization, branching transformation chains, panels, slots, reverts, conflicts, and export.
 - [`docs/UX_EVALUATION.md`](docs/UX_EVALUATION.md) records the native interface rules, completed usability fixes, and prioritized release-polish work.
+- [`docs/ROSTER_CLASSIFICATION.md`](docs/ROSTER_CLASSIFICATION.md) records the Vanilla/DLC/Mod tagging rule and the explicit DLC update process.
 - The application includes searchable Field Guide, Tutorial, and FAQ articles under **Resources > Guides & FAQ**.
 
 ## Source recovery

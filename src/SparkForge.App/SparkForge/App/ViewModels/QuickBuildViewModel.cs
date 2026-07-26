@@ -208,7 +208,21 @@ public sealed class QuickBuildViewModel : INotifyPropertyChanged, IDisposable
 
     private bool disposed;
 
+    private bool isTaskLauncherVisible = true;
+
+    private int guidedStep = 1;
+
+    private bool showFollowOn;
+
+    private bool currentSectionCommitted;
+
+    private CharacterRecord? followOnTarget;
+
     public IReadOnlyList<QuickBuildTaskChoice> TaskChoices { get; }
+
+    public IReadOnlyList<QuickBuildTaskGroup> TaskGroups { get; }
+
+    public ObservableCollection<string> CompletedSectionLabels { get; } = new ObservableCollection<string>();
 
     public IReadOnlyList<KnownNumberChoice> PanelChoices { get; } = new global::_003C_003Ez__ReadOnlyArray<KnownNumberChoice>(new KnownNumberChoice[3]
     {
@@ -344,6 +358,9 @@ public sealed class QuickBuildViewModel : INotifyPropertyChanged, IDisposable
                 return;
             }
             session.SelectTask(value.Task);
+            guidedStep = 1;
+            currentSectionCommitted = false;
+            showFollowOn = false;
             if (value.Task == QuickBuildTask.Fusion)
             {
                 ApplyFusionTypeDefaults();
@@ -366,8 +383,68 @@ public sealed class QuickBuildViewModel : INotifyPropertyChanged, IDisposable
             PreviewText = value.Description;
             Status = value.Name + " is ready without a project.";
             NotifyTaskVisibility();
+            NotifyGuidedState();
         }
     }
+
+    public bool IsTaskLauncherVisible
+    {
+        get
+        {
+            return isTaskLauncherVisible;
+        }
+        private set
+        {
+            if (SetField(ref isTaskLauncherVisible, value, "IsTaskLauncherVisible"))
+            {
+                OnPropertyChanged("IsWorkflowVisible");
+            }
+        }
+    }
+
+    public bool IsWorkflowVisible => !IsTaskLauncherVisible;
+
+    public bool IsGuidedWorkflow => IsClone || IsFusion;
+
+    public int GuidedStep => guidedStep;
+
+    public bool IsGuidedStep1 => IsGuidedWorkflow && guidedStep == 1;
+
+    public bool IsGuidedStep2 => IsGuidedWorkflow && guidedStep == 2;
+
+    public bool IsGuidedStep3 => IsGuidedWorkflow && guidedStep == 3;
+
+    public bool IsGuidedStep4 => IsGuidedWorkflow && guidedStep == 4;
+
+    public bool ShowBuildFinishArea => !IsGuidedWorkflow || IsGuidedStep4;
+
+    public bool ShowAddSectionButton => !IsGuidedWorkflow && !currentSectionCommitted;
+
+    public bool ShowFollowOn
+    {
+        get
+        {
+            return showFollowOn;
+        }
+        private set
+        {
+            SetField(ref showFollowOn, value, "ShowFollowOn");
+        }
+    }
+
+    public string GuidedProgressLabel => IsGuidedWorkflow
+        ? $"Step {guidedStep} of 4 · {GuidedStepName()}"
+        : "Choose, configure, add to build, then export once.";
+
+    public string GuidedNextLabel => guidedStep == 3
+        ? "Add this section"
+        : "Next";
+
+    public string FollowOnTargetName => followOnTarget?.Name ?? "the result character";
+
+    public string BuildSessionSummary => CompletedSectionLabels.Count == 0
+        ? "No sections added yet. Previewing does not write a file."
+        : $"{CompletedSectionLabels.Count} section{(CompletedSectionLabels.Count == 1 ? string.Empty : "s")} · {session.GeneratedPreview?.Entries.Count ?? 0} JSON entries ready in one document.";
 
     public bool IsClone => selectedTask.Task == QuickBuildTask.CompleteClone;
 
@@ -1587,6 +1664,24 @@ public sealed class QuickBuildViewModel : INotifyPropertyChanged, IDisposable
 
     public ICommand ApplyGraphDonorCommand { get; }
 
+    public ICommand ChooseTaskCommand { get; }
+
+    public ICommand ShowTaskLauncherCommand { get; }
+
+    public ICommand GuidedNextCommand { get; }
+
+    public ICommand GuidedBackCommand { get; }
+
+    public ICommand CompleteSectionCommand { get; }
+
+    public ICommand ChooseFollowOnCommand { get; }
+
+    public ICommand FinishBuildCommand { get; }
+
+    public ICommand UndoLastSectionCommand { get; }
+
+    public ICommand StartNewBuildCommand { get; }
+
     public Guid GraphCanvasRefreshHint
     {
         get
@@ -1616,6 +1711,10 @@ public sealed class QuickBuildViewModel : INotifyPropertyChanged, IDisposable
         ArgumentNullException.ThrowIfNull(graphService, "graphService");
         ArgumentNullException.ThrowIfNull(documents, "documents");
         TaskChoices = CreateTaskChoices();
+        TaskGroups = TaskChoices
+            .GroupBy(choice => choice.Category, StringComparer.Ordinal)
+            .Select(group => new QuickBuildTaskGroup(group.Key, group.ToArray()))
+            .ToArray();
         selectedTask = TaskChoices.Single((QuickBuildTaskChoice item) => item.Task == QuickBuildTask.Transformation);
         session.SelectTask(selectedTask.Task);
         PrimaryCard = new CharacterSelectionCardViewModel("Source / Target");
@@ -1663,6 +1762,36 @@ public sealed class QuickBuildViewModel : INotifyPropertyChanged, IDisposable
         }, (object? _) => IsTransformation && (object)SecondaryCharacter != null);
         ClearPersonalizeSupportCommand = new RelayCommand(ClearPersonalizeSupport);
         ClearCustomizeDonorCommand = new RelayCommand(ClearCustomizeDonor);
+        ChooseTaskCommand = new RelayCommand(ChooseTask);
+        ShowTaskLauncherCommand = new RelayCommand(delegate
+        {
+            IsTaskLauncherVisible = true;
+        });
+        GuidedNextCommand = new RelayCommand(delegate
+        {
+            MoveGuidedStep(1);
+        });
+        GuidedBackCommand = new RelayCommand(delegate
+        {
+            MoveGuidedStep(-1);
+        }, (object? _) => guidedStep > 1 && guidedStep < 4);
+        CompleteSectionCommand = new RelayCommand(delegate
+        {
+            TryCompleteCurrentSection();
+        }, (object? _) => !currentSectionCommitted);
+        ChooseFollowOnCommand = new RelayCommand(ChooseFollowOn);
+        FinishBuildCommand = new RelayCommand(delegate
+        {
+            FinishBuild();
+        });
+        UndoLastSectionCommand = new RelayCommand(delegate
+        {
+            UndoLastSection();
+        }, (object? _) => CompletedSectionLabels.Count > 0);
+        StartNewBuildCommand = new RelayCommand(delegate
+        {
+            StartNewBuild();
+        });
         RecommendGraphSlotCommand = new RelayCommand(RecommendGraphSlot, (object? parameter) => parameter is TransformationGraphEdge);
         UseGraphRecommendationCommand = new RelayCommand(UseGraphRecommendation, delegate (object? parameter)
         {
@@ -1715,6 +1844,237 @@ public sealed class QuickBuildViewModel : INotifyPropertyChanged, IDisposable
     {
         SelectedTask = TaskChoices.Single((QuickBuildTaskChoice item) => item.Task == task);
         PrimaryCharacter = character;
+        IsTaskLauncherVisible = false;
+    }
+
+    private void ChooseTask(object? parameter)
+    {
+        if (parameter is not QuickBuildTaskChoice choice)
+        {
+            return;
+        }
+
+        SelectedTask = choice;
+        IsTaskLauncherVisible = false;
+        Status = choice.Name + " is ready. Nothing is written until the final export.";
+    }
+
+    private void MoveGuidedStep(int direction)
+    {
+        if (!IsGuidedWorkflow)
+        {
+            return;
+        }
+        if (direction < 0)
+        {
+            SetGuidedStep(Math.Max(1, guidedStep - 1));
+            return;
+        }
+
+        try
+        {
+            if (guidedStep == 1)
+            {
+                RequiredCharacter(PrimaryCharacter, IsFusion ? "first fusion participant" : "base character");
+                if (IsFusion)
+                {
+                    RequiredCharacter(SecondaryCharacter, "second fusion participant");
+                }
+                SetGuidedStep(2);
+            }
+            else if (guidedStep == 2)
+            {
+                if (IsFusion)
+                {
+                    RequiredCharacter(ResultCharacter, "fusion result");
+                }
+                else
+                {
+                    Required(NewCharacterId, "New character ID");
+                    Required(DisplayName, "Display name");
+                }
+                SetGuidedStep(3);
+            }
+            else if (guidedStep == 3 && TryCompleteCurrentSection())
+            {
+                SetGuidedStep(4);
+            }
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or FormatException)
+        {
+            Status = ex.Message;
+        }
+    }
+
+    private bool TryCompleteCurrentSection()
+    {
+        try
+        {
+            BuilderPreview current = BuildPreview();
+            session.SetGeneratedPreview(current);
+            if (!current.IsValid)
+            {
+                preview = current;
+                PreviewText = current.FormattedJson;
+                Status = string.Join(Environment.NewLine, current.Errors);
+                return false;
+            }
+
+            followOnTarget = ResolveFollowOnTarget();
+            string targetLabel = followOnTarget?.Name ?? SelectedTask.Name;
+            session.CommitGeneratedPreview(SelectedTask.Name, SelectedTask.Task, followOnTarget?.Id);
+            CompletedSectionLabels.Add($"{SelectedTask.Name} · {targetLabel} · {current.Entries.Count} entr{(current.Entries.Count == 1 ? "y" : "ies")}");
+            currentSectionCommitted = true;
+            ShowFollowOn = true;
+            preview = session.GeneratedPreview;
+            PreviewText = preview?.FormattedJson ?? current.FormattedJson;
+            Status = $"{SelectedTask.Name} was added. Choose another section for {targetLabel}, or finish with one combined JSON.";
+            NotifyBuildSessionChanged();
+            return true;
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or FormatException)
+        {
+            Status = ex.Message;
+            return false;
+        }
+    }
+
+    private CharacterRecord? ResolveFollowOnTarget()
+    {
+        if (IsClone)
+        {
+            return catalogService.CreateManual(Required(NewCharacterId, "New character ID"), DisplayName);
+        }
+        if (IsFusion || IsTransformation)
+        {
+            return ResultCharacter;
+        }
+        return PrimaryCharacter;
+    }
+
+    private void ChooseFollowOn(object? parameter)
+    {
+        QuickBuildTask? task = parameter switch
+        {
+            QuickBuildTaskChoice choice => choice.Task,
+            QuickBuildTask value => value,
+            string text when Enum.TryParse(text, ignoreCase: true, out QuickBuildTask parsed) => parsed,
+            _ => null
+        };
+        if (!task.HasValue)
+        {
+            return;
+        }
+
+        CharacterRecord? target = followOnTarget;
+        SelectedTask = TaskChoices.Single(item => item.Task == task.Value);
+        if (target != null)
+        {
+            PrimaryCharacter = target;
+        }
+        IsTaskLauncherVisible = false;
+        ShowFollowOn = false;
+        Status = $"Continuing the same JSON with {SelectedTask.Name} for {target?.Name ?? "the selected character"}.";
+    }
+
+    private void FinishBuild()
+    {
+        ShowFollowOn = false;
+        preview = session.GeneratedPreview;
+        PreviewText = preview?.FormattedJson ?? PreviewText;
+        Status = preview == null
+            ? "Add at least one valid section before export."
+            : $"Combined build ready: {CompletedSectionLabels.Count} section{(CompletedSectionLabels.Count == 1 ? string.Empty : "s")} and {preview.Entries.Count} JSON entries.";
+        NotifyBuildSessionChanged();
+    }
+
+    private void UndoLastSection()
+    {
+        if (!session.RemoveLastCompletedSection())
+        {
+            return;
+        }
+
+        if (CompletedSectionLabels.Count > 0)
+        {
+            CompletedSectionLabels.RemoveAt(CompletedSectionLabels.Count - 1);
+        }
+        preview = session.GeneratedPreview;
+        PreviewText = preview?.FormattedJson ?? "No completed sections remain.";
+        currentSectionCommitted = false;
+        ShowFollowOn = false;
+        Status = "Removed the last completed section. No file was changed.";
+        NotifyBuildSessionChanged();
+    }
+
+    private void StartNewBuild()
+    {
+        session.ClearCompletedSections();
+        CompletedSectionLabels.Clear();
+        preview = null;
+        PreviewText = "Choose a workflow to begin a new combined JSON.";
+        currentSectionCommitted = false;
+        followOnTarget = null;
+        ShowFollowOn = false;
+        SetGuidedStep(1);
+        IsTaskLauncherVisible = true;
+        Status = "New Quick Build session ready.";
+        NotifyBuildSessionChanged();
+    }
+
+    private void SetGuidedStep(int value)
+    {
+        guidedStep = Math.Clamp(value, 1, 4);
+        NotifyGuidedState();
+    }
+
+    private string GuidedStepName()
+    {
+        if (IsFusion)
+        {
+            return guidedStep switch
+            {
+                1 => "Choose participants",
+                2 => "Choose fusion result",
+                3 => "Set fusion options",
+                _ => "Continue or export"
+            };
+        }
+        if (IsClone)
+        {
+            return guidedStep switch
+            {
+                1 => "Choose base character",
+                2 => "Name the clone",
+                3 => "Set clone options",
+                _ => "Continue or export"
+            };
+        }
+        return "Configure section";
+    }
+
+    private void NotifyGuidedState()
+    {
+        foreach (string property in new[]
+                 {
+                     "IsGuidedWorkflow", "GuidedStep", "IsGuidedStep1", "IsGuidedStep2", "IsGuidedStep3", "IsGuidedStep4",
+                     "ShowBuildFinishArea", "ShowAddSectionButton", "GuidedProgressLabel", "GuidedNextLabel"
+                 })
+        {
+            OnPropertyChanged(property);
+        }
+        ((RelayCommand)GuidedBackCommand).NotifyCanExecuteChanged();
+        ((RelayCommand)CompleteSectionCommand).NotifyCanExecuteChanged();
+    }
+
+    private void NotifyBuildSessionChanged()
+    {
+        OnPropertyChanged("BuildSessionSummary");
+        OnPropertyChanged("FollowOnTargetName");
+        OnPropertyChanged("ShowAddSectionButton");
+        ((RelayCommand)CompleteSectionCommand).NotifyCanExecuteChanged();
+        ((RelayCommand)UndoLastSectionCommand).NotifyCanExecuteChanged();
+        NotifyExportCommands();
     }
 
     private void PickCharacter(object? parameter)
@@ -1860,8 +2220,9 @@ public sealed class QuickBuildViewModel : INotifyPropertyChanged, IDisposable
     {
         try
         {
-            preview = BuildPreview();
-            session.SetGeneratedPreview(preview);
+            BuilderPreview current = BuildPreview();
+            session.SetGeneratedPreview(current);
+            preview = session.GeneratedPreview ?? current;
             PreviewText = preview.FormattedJson;
             Status = (preview.IsValid ? $"Preview generated {preview.Entries.Count} sparse entr{((preview.Entries.Count == 1) ? "y" : "ies")}. Export is ready." : string.Join(Environment.NewLine, preview.Errors));
             NotifyExportCommands();
@@ -2764,18 +3125,18 @@ public sealed class QuickBuildViewModel : INotifyPropertyChanged, IDisposable
     {
         return new global::_003C_003Ez__ReadOnlyArray<QuickBuildTaskChoice>(new QuickBuildTaskChoice[12]
         {
-            new QuickBuildTaskChoice(QuickBuildTask.CompleteClone, "Create / Clone Character", "Choose a base, define the new identity, preview the complete native clone, then export."),
-            new QuickBuildTaskChoice(QuickBuildTask.RenameIdentity, "Rename / Identity", "Create a focused name/form override. Modded rename behavior remains explicitly experimental."),
-            new QuickBuildTaskChoice(QuickBuildTask.CustomizeCharacter, "Customize Character", "Choose intro/select animations and documented Skill, Blast, or Ultimate donors in one focused flow."),
-            new QuickBuildTaskChoice(QuickBuildTask.AuraVisuals, "Aura / Visuals", "Only aura and always-aura options are shown in this focused task."),
-            new QuickBuildTaskChoice(QuickBuildTask.Transformation, "Transformation", "Choose source and result, then use a validated donor, panel, slot, and optional support."),
-            new QuickBuildTaskChoice(QuickBuildTask.TransformationChain, "Transformation Chain Graph", "Build or import branching chains visually. Reverts remain optional."),
-            new QuickBuildTaskChoice(QuickBuildTask.Fusion, "Fusion", "Choose two participants and a result; reciprocal transformation entries are generated by default."),
-            new QuickBuildTaskChoice(QuickBuildTask.AdditionalBlast, "Additional Blast", "Configure the documented SourceCharacterID-based additional or conditional attack swap."),
-            new QuickBuildTaskChoice(QuickBuildTask.PersonalizeAttack, "Personalize Attack", "Rename or recost one existing move slot, with an optional second entry and support metadata."),
-            new QuickBuildTaskChoice(QuickBuildTask.CostumeUi, "Costume / UI", "Edit SetCostume and SetUIData paths in separate focused sections."),
-            new QuickBuildTaskChoice(QuickBuildTask.Audio, "Audio", "Only target and relevant ACB/object path fields are shown."),
-            new QuickBuildTaskChoice(QuickBuildTask.AdvancedAction, "Advanced Action Builder", "Use the complete schema-driven field surface for every documented family and raw fields.")
+            new QuickBuildTaskChoice(QuickBuildTask.Fusion, "Fusion", "Create a complete reciprocal fusion in four short steps.", "Popular"),
+            new QuickBuildTaskChoice(QuickBuildTask.Transformation, "Transformation", "Choose source and result, then use a validated donor, panel, slot, and optional support.", "Popular"),
+            new QuickBuildTaskChoice(QuickBuildTask.CompleteClone, "Create / Clone Character", "Clone first, then optionally add moves, aura, UI, audio, or transformations to the same JSON.", "Popular"),
+            new QuickBuildTaskChoice(QuickBuildTask.CustomizeCharacter, "Customize Character", "Choose intro/select animations and documented Skill, Blast, or Ultimate donors in one focused flow.", "Character changes"),
+            new QuickBuildTaskChoice(QuickBuildTask.AuraVisuals, "Aura / Visuals", "Only aura and always-aura options are shown in this focused task.", "Character changes"),
+            new QuickBuildTaskChoice(QuickBuildTask.AdditionalBlast, "Additional Blast", "Configure the documented SourceCharacterID-based additional or conditional attack swap.", "Character changes"),
+            new QuickBuildTaskChoice(QuickBuildTask.PersonalizeAttack, "Personalize Attack", "Rename or recost one existing move slot, with an optional second entry and support metadata.", "Character changes"),
+            new QuickBuildTaskChoice(QuickBuildTask.CostumeUi, "Costume / UI", "Edit SetCostume and SetUIData paths in separate focused sections.", "Character changes"),
+            new QuickBuildTaskChoice(QuickBuildTask.Audio, "Audio", "Only target and relevant ACB/object path fields are shown.", "Character changes"),
+            new QuickBuildTaskChoice(QuickBuildTask.TransformationChain, "Transformation Chain Graph", "Build or import branching chains visually. Reverts remain optional.", "Connections"),
+            new QuickBuildTaskChoice(QuickBuildTask.RenameIdentity, "Rename / Identity", "Create a focused name/form override. Modded rename behavior remains explicitly experimental.", "More"),
+            new QuickBuildTaskChoice(QuickBuildTask.AdvancedAction, "Advanced Action Builder", "Use the complete schema-driven field surface for every documented family and raw fields.", "More")
         });
     }
 

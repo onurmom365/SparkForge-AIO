@@ -1,0 +1,29 @@
+{
+  "ZeroSparkVersion": 1,
+  "INPUT_TRANSFORM_GROUP": {
+    "SetTransformation(BaseToForm)": {
+      "TargetCharacterID": "INPUT_BASE_ID",
+      "SlotNumber": 0,
+      "Panel": 1,
+      "SelectAnimationToCopy": 0,
+      "CopyPart1TransformationAnimationFrom": "INPUT_TRANSFORM_DONOR_1",
+      "CopyPart2TransformationAnimationFrom": "INPUT_TRANSFORM_DONOR_2",
+      "AnimationSlotToOverwrite": 1,
+      "ResultingCharacter": "INPUT_FORM_ID",
+      "ConsumeBlastStock": 1,
+      "HPRecovery": 0.0
+    },
+    "SetTransformation(FormToBaseRevert)": {
+      "TargetCharacterID": "INPUT_FORM_ID",
+      "SlotNumber": 0,
+      "Panel": 1,
+      "SelectAnimationToCopy": 3,
+      "CopyPart1TransformationAnimationFrom": "INPUT_REVERT_DONOR_1",
+      "CopyPart2TransformationAnimationFrom": "INPUT_REVERT_DONOR_2",
+      "AnimationSlotToOverwrite": 3,
+      "ResultingCharacter": "INPUT_BASE_ID",
+      "ConsumeBlastStock": 0,
+      "HPRecovery": 0.0
+    }
+  }
+}

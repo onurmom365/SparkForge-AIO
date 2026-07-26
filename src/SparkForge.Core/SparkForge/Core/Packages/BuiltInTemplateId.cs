@@ -5,6 +5,7 @@ public enum BuiltInTemplateId
     CompleteClone,
     Customize,
     Transformation,
+    TransformationWithRevert,
     TransformationChain,
     ReciprocalFusion,
     AdditionalBlast,

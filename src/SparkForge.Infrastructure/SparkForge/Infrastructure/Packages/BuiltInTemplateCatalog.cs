@@ -13,11 +13,12 @@ namespace SparkForge.Infrastructure.Packages;
 
 public sealed class BuiltInTemplateCatalog : IBuiltInTemplateCatalog
 {
-    private static readonly BuiltInTemplateDescriptor[] Descriptors = new BuiltInTemplateDescriptor[10]
+    private static readonly BuiltInTemplateDescriptor[] Descriptors = new BuiltInTemplateDescriptor[11]
     {
         new BuiltInTemplateDescriptor(BuiltInTemplateId.CompleteClone, "Complete Clone", "SparkForge.Templates.Create_Clone_Character_-_Complete_Clone.json"),
         new BuiltInTemplateDescriptor(BuiltInTemplateId.Customize, "Customize", "SparkForge.Templates.Customize_Character.json"),
         new BuiltInTemplateDescriptor(BuiltInTemplateId.Transformation, "Transformation", "SparkForge.Templates.Transformation.json"),
+        new BuiltInTemplateDescriptor(BuiltInTemplateId.TransformationWithRevert, "Transformation + Revert", "SparkForge.Templates.Transformation_With_Revert.json"),
         new BuiltInTemplateDescriptor(BuiltInTemplateId.TransformationChain, "Transformation Chain", "SparkForge.Templates.Transformation_Chain.json"),
         new BuiltInTemplateDescriptor(BuiltInTemplateId.ReciprocalFusion, "Reciprocal Fusion", "SparkForge.Templates.Fusion_-_Reciprocal_SetTransformation.json"),
         new BuiltInTemplateDescriptor(BuiltInTemplateId.AdditionalBlast, "Additional Blast", "SparkForge.Templates.Set_Additional_Blast.json"),

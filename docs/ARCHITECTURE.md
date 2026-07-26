@@ -7,6 +7,7 @@ SparkForge is a three-project .NET 10 WPF application.
 The dependency-free domain layer contains:
 
 - ZeroSpark contracts and character/donor records,
+- the composable Quick Build session and completed-section model,
 - JSON parsing, semantic comparison, and document models,
 - action schemas and field definitions,
 - project lifecycle and persistence contracts,
@@ -27,7 +28,7 @@ Infrastructure implements Core contracts for:
 - project lifecycle and settings stores, and
 - Windows dependency/path discovery, logs, DP editing, icon scanning, snapshots, and upload preparation.
 
-The built-in templates, vanilla character catalog, and donor catalog are embedded resources.
+The built-in templates, authoritative character catalog, explicit known-DLC ID set, and donor catalog are embedded resources. Unknown catalog IDs are classified as Mod until a future roster-data update explicitly promotes them.
 
 ## `SparkForge.App`
 
@@ -35,6 +36,7 @@ The WPF application contains:
 
 - command and view-model orchestration,
 - reusable character selection and portrait cards,
+- the launcher, guided Fusion/Clone steps, and combined-build continuation surface,
 - the visual transformation graph,
 - project, diagnostics, resources, settings, and Quick Build workspaces,
 - export and package dialogs, and
@@ -51,4 +53,3 @@ The WPF application contains:
 - Live-tool or game-path writes require explicit workflow confirmation.
 - Portable mode confines mutable SparkForge data to the application directory.
 - Tests and smoke runs must use isolated temporary or portable directories.
-

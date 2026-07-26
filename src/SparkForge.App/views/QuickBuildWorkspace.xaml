@@ -30,9 +30,14 @@
             <TextBlock HorizontalAlignment="Center" FontSize="17" FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding Character.Name, TargetNullValue=Choose character}" />
             <TextBlock HorizontalAlignment="Center" Text="{Binding Character.Form}" />
             <TextBlock HorizontalAlignment="Center" FontFamily="Consolas" Text="{Binding Character.Id}" />
-            <Border HorizontalAlignment="Center" Margin="0,4,0,0" Padding="7,2" Background="{DynamicResource SparkSubtleBrush}" CornerRadius="9">
-              <TextBlock FontSize="11" Foreground="{DynamicResource SparkMutedBrush}" Text="{Binding PortraitSource}" />
-            </Border>
+            <WrapPanel HorizontalAlignment="Center">
+              <Border Margin="2,4,2,0" Padding="7,2" Background="{DynamicResource SparkSubtleBrush}" CornerRadius="9">
+                <TextBlock FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource SparkAccentBrush}" Text="{Binding Character.RosterLabel}" />
+              </Border>
+              <Border Margin="2,4,2,0" Padding="7,2" Background="{DynamicResource SparkSubtleBrush}" CornerRadius="9">
+                <TextBlock FontSize="11" Foreground="{DynamicResource SparkMutedBrush}" Text="{Binding PortraitSource}" />
+              </Border>
+            </WrapPanel>
           </StackPanel>
         </Border>
       </DataTemplate>
@@ -67,6 +72,7 @@
               <TextBlock FontSize="11" Foreground="{DynamicResource SparkMutedBrush}" Text="{Binding Role}" />
               <TextBlock FontWeight="SemiBold" TextWrapping="Wrap" MaxHeight="36" Text="{Binding Character.Name}" />
               <TextBlock FontFamily="Consolas" FontSize="10" TextTrimming="CharacterEllipsis" Text="{Binding Character.Id}" />
+              <TextBlock FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource SparkAccentBrush}" Text="{Binding Character.RosterLabel}" />
             </StackPanel>
           </Grid>
         </Border>
@@ -108,65 +114,132 @@
     </ResourceDictionary>
   </FrameworkElement.Resources>
   <Grid Margin="12">
-    <Grid.ColumnDefinitions>
-      <ColumnDefinition Width="240" MinWidth="200" />
-      <ColumnDefinition Width="8" />
-      <ColumnDefinition Width="*" MinWidth="440" />
-    </Grid.ColumnDefinitions>
-    <DockPanel>
-      <StackPanel DockPanel.Dock="Top">
-        <TextBlock Style="{DynamicResource PageTitleStyle}" Text="Quick Build" />
-        <TextBlock Style="{DynamicResource PageIntroStyle}" Text="Choose a task. A project is never required." />
-      </StackPanel>
-      <ListBox AutomationProperties.Name="Quick Build task choices" ItemsSource="{Binding TaskChoices}" SelectedItem="{Binding SelectedTask}">
-        <ItemsControl.ItemTemplate>
-          <DataTemplate>
-            <StackPanel Margin="5">
-              <TextBlock FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding Name}" />
-              <TextBlock FontSize="11" Foreground="{DynamicResource SparkMutedBrush}" TextWrapping="Wrap" MaxHeight="48" Text="{Binding Description}" />
-            </StackPanel>
-          </DataTemplate>
-        </ItemsControl.ItemTemplate>
-      </ListBox>
-    </DockPanel>
-    <GridSplitter Grid.Column="1" HorizontalAlignment="Stretch" Background="{DynamicResource SparkBorderBrush}" />
-    <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+    <Grid Visibility="{Binding IsTaskLauncherVisible, Converter={StaticResource BoolToVisibility}}">
+      <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel MaxWidth="1180" HorizontalAlignment="Center">
+          <TextBlock HorizontalAlignment="Center" FontSize="30" FontWeight="SemiBold" Text="What would you like to build?" />
+          <TextBlock HorizontalAlignment="Center"
+                     Margin="0,5,0,18"
+                     Foreground="{DynamicResource SparkMutedBrush}"
+                     Text="Choose one starting point. You can add more character changes to the same JSON before exporting."
+                     TextAlignment="Center"
+                     TextWrapping="Wrap" />
+          <ItemsControl AutomationProperties.Name="Grouped Quick Build workflow buttons" ItemsSource="{Binding TaskGroups}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <StackPanel Margin="0,0,0,10">
+                  <TextBlock Margin="7,3,7,1" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource SparkAccentBrush}" Text="{Binding Name}" />
+                  <ItemsControl ItemsSource="{Binding Choices}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate>
+                        <UniformGrid Columns="3" />
+                      </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate>
+                        <Button MinHeight="86"
+                                Margin="6"
+                                Padding="14"
+                                HorizontalContentAlignment="Stretch"
+                                Command="{Binding DataContext.ChooseTaskCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                CommandParameter="{Binding}">
+                          <StackPanel>
+                            <TextBlock FontSize="17" FontWeight="SemiBold" Text="{Binding Name}" TextWrapping="Wrap" />
+                            <TextBlock Margin="0,5,0,0" Foreground="{DynamicResource SparkMutedBrush}" Text="{Binding Description}" TextWrapping="Wrap" />
+                          </StackPanel>
+                        </Button>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <Border Margin="6,18,6,0" Padding="12" Style="{DynamicResource CardBorderStyle}">
+            <DockPanel>
+              <Button DockPanel.Dock="Right" Content="Start over" Command="{Binding StartNewBuildCommand}" />
+              <StackPanel>
+                <TextBlock FontWeight="SemiBold" Text="Current combined build" />
+                <TextBlock Foreground="{DynamicResource SparkMutedBrush}" Text="{Binding BuildSessionSummary}" TextWrapping="Wrap" />
+              </StackPanel>
+            </DockPanel>
+          </Border>
+        </StackPanel>
+      </ScrollViewer>
+    </Grid>
+    <Grid Visibility="{Binding IsWorkflowVisible, Converter={StaticResource BoolToVisibility}}">
+      <Grid.RowDefinitions>
+        <RowDefinition Height="Auto" />
+        <RowDefinition Height="*" />
+      </Grid.RowDefinitions>
+      <Border Margin="0,0,0,8" Padding="9" Style="{DynamicResource CardBorderStyle}">
+        <DockPanel>
+          <WrapPanel DockPanel.Dock="Right">
+            <Button Content="All Quick Build tools" Command="{Binding ShowTaskLauncherCommand}" />
+            <Button Content="Start new" Command="{Binding StartNewBuildCommand}" />
+          </WrapPanel>
+          <StackPanel>
+            <TextBlock FontWeight="SemiBold" Text="{Binding GuidedProgressLabel}" />
+            <TextBlock FontSize="11" Foreground="{DynamicResource SparkMutedBrush}" Text="{Binding BuildSessionSummary}" TextWrapping="Wrap" />
+          </StackPanel>
+        </DockPanel>
+      </Border>
+      <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
       <StackPanel Margin="10,0,4,12">
         <TextBlock FontSize="24" FontWeight="SemiBold" Text="{Binding SelectedTask.Name}" />
         <TextBlock Style="{DynamicResource PageIntroStyle}" Text="{Binding SelectedTask.Description}" />
         <Border Style="{StaticResource TaskPanelStyle}" AutomationProperties.Name="Create Clone task view" Visibility="{Binding IsClone, Converter={StaticResource BoolToVisibility}}">
           <StackPanel>
-            <TextBlock FontSize="19" FontWeight="SemiBold" Text="Complete native clone" />
-            <Grid Margin="0,8">
-              <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="60" />
-                <ColumnDefinition Width="*" />
-              </Grid.ColumnDefinitions>
-              <StackPanel>
+            <TextBlock FontSize="19" FontWeight="SemiBold" Text="Clone character" />
+            <StackPanel Visibility="{Binding IsGuidedStep1, Converter={StaticResource BoolToVisibility}}">
+              <TextBlock Margin="0,4,0,8" Foreground="{DynamicResource SparkMutedBrush}" Text="Choose the character whose complete native setup will be copied." TextWrapping="Wrap" />
+              <StackPanel Width="330" HorizontalAlignment="Center">
                 <ContentControl ContentTemplate="{StaticResource CharacterCardTemplate}" Content="{Binding PrimaryCard}" />
                 <Button CommandParameter="Primary" Content="Choose base character" Command="{Binding PickCharacterCommand}" />
               </StackPanel>
-              <TextBlock Grid.Column="1" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="30" Text="→" />
-              <Border Grid.Column="2" Margin="5" Padding="14" Background="{DynamicResource SparkSubtleBrush}" CornerRadius="6">
-                <StackPanel VerticalAlignment="Center">
-                  <TextBlock FontSize="18" FontWeight="SemiBold" Text="New character" />
+              <Button Margin="0,14,0,0" Padding="24,9" HorizontalAlignment="Right" Content="Next: name the clone" Command="{Binding GuidedNextCommand}" />
+            </StackPanel>
+            <StackPanel Visibility="{Binding IsGuidedStep2, Converter={StaticResource BoolToVisibility}}">
+              <TextBlock Margin="0,4,0,8" Foreground="{DynamicResource SparkMutedBrush}" Text="Give the clone its own ID and visible name. Blank optional fields stay out of the JSON." TextWrapping="Wrap" />
+              <Border MaxWidth="680" HorizontalAlignment="Stretch" Padding="18" Background="{DynamicResource SparkSubtleBrush}" CornerRadius="6">
+                <StackPanel>
+                  <TextBlock FontSize="18" FontWeight="SemiBold" Text="New identity" />
                   <TextBlock Style="{StaticResource SectionLabelStyle}" Text="New character ID" />
                   <TextBox ToolTip="Unique ZeroSpark character/form ID to create." Text="{Binding NewCharacterId}" />
                   <TextBlock Style="{StaticResource SectionLabelStyle}" Text="Display name" />
                   <TextBox ToolTip="Name shown for the new character where the loader supports name overrides." Text="{Binding DisplayName}" />
-                  <TextBlock Style="{StaticResource SectionLabelStyle}" Text="Form name" />
-                  <TextBox ToolTip="Optional form label; blank values are omitted from sparse output." Text="{Binding FormName}" />
-                  <TextBlock Style="{StaticResource SectionLabelStyle}" Text="DP" />
-                  <TextBox ToolTip="Destruction Point rating from 1 through 10." Text="{Binding Dp}" />
+                  <TextBlock Style="{StaticResource SectionLabelStyle}" Text="Optional form name" />
+                  <TextBox ToolTip="Leave blank to omit FormName from sparse output." Text="{Binding FormName}" />
                 </StackPanel>
               </Border>
-            </Grid>
-            <WrapPanel>
-              <CheckBox Content="Clone costumes" ToolTip="Copies the base character's costume setup into the clone recipe." IsChecked="{Binding CloneCostumes}" />
-              <CheckBox Content="Clone items" ToolTip="Copies the base character's item/customization setup into the clone recipe." IsChecked="{Binding CloneItems}" />
-            </WrapPanel>
-            <TextBlock Foreground="{DynamicResource SparkMutedBrush}" Text="Complete clone emits CreateCharacter, CustomizeCharacter, SetCostume, SetUIData, and SetAudioFiles together." TextWrapping="Wrap" />
+              <DockPanel Margin="0,14,0,0">
+                <Button DockPanel.Dock="Left" Content="Back" Command="{Binding GuidedBackCommand}" />
+                <Button DockPanel.Dock="Right" Padding="24,9" Content="Next: clone options" Command="{Binding GuidedNextCommand}" />
+              </DockPanel>
+            </StackPanel>
+            <StackPanel Visibility="{Binding IsGuidedStep3, Converter={StaticResource BoolToVisibility}}">
+              <TextBlock Margin="0,4,0,8" Foreground="{DynamicResource SparkMutedBrush}" Text="Choose what belongs in the initial clone recipe. You can customize the new character further on the next screen." TextWrapping="Wrap" />
+              <UniformGrid MaxWidth="680" HorizontalAlignment="Stretch" Columns="2">
+                <StackPanel Margin="6">
+                  <TextBlock Style="{StaticResource SectionLabelStyle}" Text="DP rating (1–10)" />
+                  <TextBox ToolTip="Destruction Point rating from 1 through 10." Text="{Binding Dp}" />
+                  <TextBlock Style="{StaticResource FieldHelpStyle}" Text="The clone starts with this Destruction Point rating." />
+                </StackPanel>
+                <StackPanel Margin="6">
+                  <CheckBox Content="Clone costumes" ToolTip="Copies the base character's costume setup into the clone recipe." IsChecked="{Binding CloneCostumes}" />
+                  <CheckBox Content="Clone items" ToolTip="Copies the base character's item/customization setup into the clone recipe." IsChecked="{Binding CloneItems}" />
+                  <TextBlock Style="{StaticResource FieldHelpStyle}" Text="Complete clone emits its required native setup together; optional blank values remain omitted." />
+                </StackPanel>
+              </UniformGrid>
+              <DockPanel Margin="0,14,0,0">
+                <Button DockPanel.Dock="Left" Content="Back" Command="{Binding GuidedBackCommand}" />
+                <Button DockPanel.Dock="Right" Padding="24,9" Content="Create clone section" Command="{Binding GuidedNextCommand}" />
+              </DockPanel>
+            </StackPanel>
+            <StackPanel Visibility="{Binding IsGuidedStep4, Converter={StaticResource BoolToVisibility}}">
+              <TextBlock FontSize="20" FontWeight="SemiBold" Text="Clone added to this build" />
+              <TextBlock Margin="0,5,0,0" Foreground="{DynamicResource SparkMutedBrush}" Text="The new clone is now the active character for optional follow-up changes. Nothing has been written yet." TextWrapping="Wrap" />
+            </StackPanel>
           </StackPanel>
         </Border>
         <Border Style="{StaticResource TaskPanelStyle}" AutomationProperties.Name="Rename Identity task view" Visibility="{Binding IsRename, Converter={StaticResource BoolToVisibility}}">
@@ -436,87 +509,106 @@
         </Border>
         <Border Style="{StaticResource TaskPanelStyle}" AutomationProperties.Name="Fusion task view with exactly three participant cards" Visibility="{Binding IsFusion, Converter={StaticResource BoolToVisibility}}">
           <StackPanel>
-            <TextBlock FontSize="19" FontWeight="SemiBold" Text="Fusion Quick Build" />
-            <Grid Margin="0,8">
-              <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="36" />
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="48" />
-                <ColumnDefinition Width="*" />
-              </Grid.ColumnDefinitions>
-              <StackPanel>
-                <ContentControl ContentTemplate="{StaticResource CharacterCardTemplate}" Content="{Binding PrimaryCard}" />
-                <Button CommandParameter="Primary" Content="Participant 1" Command="{Binding PickCharacterCommand}" />
-              </StackPanel>
-              <TextBlock Grid.Column="1" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="26" Text="+" />
-              <StackPanel Grid.Column="2">
-                <ContentControl ContentTemplate="{StaticResource CharacterCardTemplate}" Content="{Binding SecondaryCard}" />
-                <Button CommandParameter="Secondary" Content="Participant 2" Command="{Binding PickCharacterCommand}" />
-              </StackPanel>
-              <TextBlock Grid.Column="3" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="26" Text="→" />
-              <StackPanel Grid.Column="4">
-                <ContentControl ContentTemplate="{StaticResource CharacterCardTemplate}" Content="{Binding ResultCard}" />
-                <Button CommandParameter="Result" Content="Fusion result" Command="{Binding PickCharacterCommand}" />
-              </StackPanel>
-            </Grid>
-            <UniformGrid Columns="3">
-              <StackPanel>
-                <TextBlock Style="{StaticResource SectionLabelStyle}" Text="Fusion type" />
-                <ComboBox ItemsSource="{Binding FusionTypes}" SelectedItem="{Binding FusionType}" />
-              </StackPanel>
-              <StackPanel>
-                <TextBlock Style="{StaticResource SectionLabelStyle}" Text="Automatic animation donor" />
-                <TextBlock Margin="3,7" FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding SelectedDonor.Name}" />
-                <TextBlock Style="{StaticResource FieldHelpStyle}" Text="Fusion Dance or Potara selects its matching donor preset automatically; runtime compatibility still depends on the installed content." />
-              </StackPanel>
-              <StackPanel>
-                <TextBlock Style="{StaticResource SectionLabelStyle}" Text="Panel" />
-                <ComboBox DisplayMemberPath="Label" SelectedValuePath="Value" ItemsSource="{Binding PanelChoices}" SelectedValue="{Binding Panel}" />
-              </StackPanel>
-              <StackPanel>
-                <TextBlock Style="{StaticResource SectionLabelStyle}" Text="Slot" />
-                <ComboBox DisplayMemberPath="Label" SelectedValuePath="Value" ItemsSource="{Binding SlotChoices}" SelectedValue="{Binding Slot}" />
-                <TextBlock Style="{StaticResource FieldHelpStyle}" Text="Supported face-button slots are exactly 0–3." />
-                <TextBlock Foreground="{DynamicResource SparkDangerBrush}" FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding SlotValidationMessage}" Visibility="{Binding HasUnsupportedSlot, Converter={StaticResource BoolToVisibility}}" />
-                <StackPanel Visibility="{Binding IsAdvanced, Converter={StaticResource BoolToVisibility}}">
-                  <TextBlock Foreground="{DynamicResource SparkWarningBrush}" FontWeight="SemiBold" Text="Experimental: manually preserve an imported out-of-range value only when you understand it is unsupported." TextWrapping="Wrap" />
-                  <TextBox Text="{Binding AdvancedSlotText, UpdateSourceTrigger=LostFocus}" />
-                  <CheckBox Content="I explicitly accept this unsupported SlotNumber for the next preview" IsChecked="{Binding ConfirmExperimentalSlot}" Visibility="{Binding HasUnsupportedSlot, Converter={StaticResource BoolToVisibility}}" />
+            <TextBlock FontSize="19" FontWeight="SemiBold" Text="Fusion" />
+            <StackPanel Visibility="{Binding IsGuidedStep1, Converter={StaticResource BoolToVisibility}}">
+              <TextBlock Margin="0,4,0,8" Foreground="{DynamicResource SparkMutedBrush}" Text="Choose the two characters who perform the fusion. Their own character data will not be changed." TextWrapping="Wrap" />
+              <Grid Margin="0,8">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="50" />
+                  <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                  <ContentControl ContentTemplate="{StaticResource CharacterCardTemplate}" Content="{Binding PrimaryCard}" />
+                  <Button CommandParameter="Primary" Content="Choose base character" Command="{Binding PickCharacterCommand}" />
                 </StackPanel>
+                <TextBlock Grid.Column="1" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="28" Text="+" />
+                <StackPanel Grid.Column="2">
+                  <ContentControl ContentTemplate="{StaticResource CharacterCardTemplate}" Content="{Binding SecondaryCard}" />
+                  <Button CommandParameter="Secondary" Content="Choose partner" Command="{Binding PickCharacterCommand}" />
+                </StackPanel>
+              </Grid>
+              <Button Margin="0,14,0,0" Padding="24,9" HorizontalAlignment="Right" Content="Next: fusion result" Command="{Binding GuidedNextCommand}" />
+            </StackPanel>
+            <StackPanel Visibility="{Binding IsGuidedStep2, Converter={StaticResource BoolToVisibility}}">
+              <TextBlock Margin="0,4,0,8" Foreground="{DynamicResource SparkMutedBrush}" Text="Choose the character produced by the fusion. Optional changes after this step will target this result." TextWrapping="Wrap" />
+              <StackPanel Width="330" HorizontalAlignment="Center">
+                <ContentControl ContentTemplate="{StaticResource CharacterCardTemplate}" Content="{Binding ResultCard}" />
+                <Button CommandParameter="Result" Content="Choose fusion result" Command="{Binding PickCharacterCommand}" />
               </StackPanel>
-              <StackPanel>
-                <TextBlock Style="{StaticResource SectionLabelStyle}" Text="Blast cost" />
-                <ComboBox DisplayMemberPath="Label" SelectedValuePath="Value" ItemsSource="{Binding BlastCostChoices}" SelectedValue="{Binding BlastCost}" />
-              </StackPanel>
-              <StackPanel>
-                <TextBlock Style="{StaticResource SectionLabelStyle}" Text="HP recovery" />
-                <ComboBox DisplayMemberPath="Label" SelectedValuePath="Value" ItemsSource="{Binding HpPresets}" SelectedValue="{Binding HpRecovery}" />
-              </StackPanel>
-            </UniformGrid>
-            <Expander Header="Advanced fusion donor override" Visibility="{Binding IsAdvanced, Converter={StaticResource BoolToVisibility}}">
-              <StackPanel>
-                <ComboBox ItemTemplate="{StaticResource DonorPresetTemplate}" ItemsSource="{Binding FusionDonors}" SelectedItem="{Binding SelectedDonor}" />
-                <TextBlock Style="{StaticResource SectionLabelStyle}" Text="Animation slot to overwrite" />
-                <ComboBox DisplayMemberPath="Label" SelectedValuePath="Value" ItemsSource="{Binding OverwriteSlotChoices}" SelectedValue="{Binding OverwriteSlot}" />
-                <TextBlock Style="{StaticResource FieldHelpStyle}" Text="Known working fusion files may omit this field; choose Omit to preserve that loader-default behavior." />
-                <UniformGrid Columns="2">
-                  <StackPanel>
-                    <TextBlock Text="Raw donor part 1" />
-                    <TextBox Text="{Binding RawDonorPart1}" />
+              <DockPanel Margin="0,14,0,0">
+                <Button DockPanel.Dock="Left" Content="Back" Command="{Binding GuidedBackCommand}" />
+                <Button DockPanel.Dock="Right" Padding="24,9" Content="Next: fusion options" Command="{Binding GuidedNextCommand}" />
+              </DockPanel>
+            </StackPanel>
+            <StackPanel Visibility="{Binding IsGuidedStep3, Converter={StaticResource BoolToVisibility}}">
+              <TextBlock Margin="0,4,0,8" Foreground="{DynamicResource SparkMutedBrush}" Text="Set the route shown in the transformation menu. Defaults are filled in and can be changed." TextWrapping="Wrap" />
+              <UniformGrid Columns="3">
+                <StackPanel>
+                  <TextBlock Style="{StaticResource SectionLabelStyle}" Text="Fusion type" />
+                  <ComboBox ItemsSource="{Binding FusionTypes}" SelectedItem="{Binding FusionType}" />
+                  <TextBlock Style="{StaticResource FieldHelpStyle}" Text="Fusion Dance and Potara automatically select their corresponding animation donor." />
+                </StackPanel>
+                <StackPanel>
+                  <TextBlock Style="{StaticResource SectionLabelStyle}" Text="Panel" />
+                  <ComboBox DisplayMemberPath="Label" SelectedValuePath="Value" ItemsSource="{Binding PanelChoices}" SelectedValue="{Binding Panel}" />
+                  <TextBlock Style="{StaticResource FieldHelpStyle}" Text="Panel 2 is the common fusion default; any supported panel may be selected." />
+                </StackPanel>
+                <StackPanel>
+                  <TextBlock Style="{StaticResource SectionLabelStyle}" Text="Slot / controller button" />
+                  <ComboBox DisplayMemberPath="Label" SelectedValuePath="Value" ItemsSource="{Binding SlotChoices}" SelectedValue="{Binding Slot}" />
+                  <TextBlock Style="{StaticResource FieldHelpStyle}" Text="Supported face-button slots are exactly 0–3." />
+                  <TextBlock Foreground="{DynamicResource SparkDangerBrush}" FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding SlotValidationMessage}" Visibility="{Binding HasUnsupportedSlot, Converter={StaticResource BoolToVisibility}}" />
+                </StackPanel>
+                <StackPanel>
+                  <TextBlock Style="{StaticResource SectionLabelStyle}" Text="Blast-stock cost" />
+                  <ComboBox DisplayMemberPath="Label" SelectedValuePath="Value" ItemsSource="{Binding BlastCostChoices}" SelectedValue="{Binding BlastCost}" />
+                  <TextBlock Style="{StaticResource FieldHelpStyle}" Text="Stocks consumed when this fusion is activated." />
+                </StackPanel>
+                <StackPanel>
+                  <TextBlock Style="{StaticResource SectionLabelStyle}" Text="HP recovery" />
+                  <ComboBox DisplayMemberPath="Label" SelectedValuePath="Value" ItemsSource="{Binding HpPresets}" SelectedValue="{Binding HpRecovery}" />
+                  <TextBlock Style="{StaticResource FieldHelpStyle}" Text="HP restored when the fusion completes. This field is always included." />
+                </StackPanel>
+                <StackPanel>
+                  <TextBlock Style="{StaticResource SectionLabelStyle}" Text="Automatic animation donor" />
+                  <TextBlock Margin="3,7" FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding SelectedDonor.Name}" />
+                  <CheckBox Content="Keep initiating costume" ToolTip="Keeps the initiating character's costume after fusion." IsChecked="{Binding KeepCostume}" />
+                </StackPanel>
+              </UniformGrid>
+              <Expander Header="Advanced fusion overrides" Visibility="{Binding IsAdvanced, Converter={StaticResource BoolToVisibility}}">
+                <StackPanel>
+                  <ComboBox ItemTemplate="{StaticResource DonorPresetTemplate}" ItemsSource="{Binding FusionDonors}" SelectedItem="{Binding SelectedDonor}" />
+                  <TextBlock Style="{StaticResource SectionLabelStyle}" Text="Animation slot to overwrite" />
+                  <ComboBox DisplayMemberPath="Label" SelectedValuePath="Value" ItemsSource="{Binding OverwriteSlotChoices}" SelectedValue="{Binding OverwriteSlot}" />
+                  <TextBlock Style="{StaticResource FieldHelpStyle}" Text="Known working fusion files may omit this field; Omit preserves the loader default." />
+                  <UniformGrid Columns="2">
+                    <StackPanel>
+                      <TextBlock Text="Raw donor part 1" />
+                      <TextBox Text="{Binding RawDonorPart1}" />
+                    </StackPanel>
+                    <StackPanel>
+                      <TextBlock Text="Raw donor part 2" />
+                      <TextBox Text="{Binding RawDonorPart2}" />
+                    </StackPanel>
+                  </UniformGrid>
+                  <CheckBox Content="Generate reciprocal entries" ToolTip="Creates both participant A + B and participant B + A activation entries." IsChecked="{Binding ReciprocalFusion}" />
+                  <StackPanel Visibility="{Binding HasUnsupportedSlot, Converter={StaticResource BoolToVisibility}}">
+                    <TextBlock Foreground="{DynamicResource SparkWarningBrush}" FontWeight="SemiBold" Text="Experimental: preserve an unsupported imported slot only with explicit confirmation." TextWrapping="Wrap" />
+                    <TextBox Text="{Binding AdvancedSlotText, UpdateSourceTrigger=LostFocus}" />
+                    <CheckBox Content="I explicitly accept this unsupported SlotNumber for the next preview" IsChecked="{Binding ConfirmExperimentalSlot}" />
                   </StackPanel>
-                  <StackPanel>
-                    <TextBlock Text="Raw donor part 2" />
-                    <TextBox Text="{Binding RawDonorPart2}" />
-                  </StackPanel>
-                </UniformGrid>
-              </StackPanel>
-            </Expander>
-            <WrapPanel>
-              <CheckBox Content="Keep costume" ToolTip="Keeps the initiating character's costume after fusion." IsChecked="{Binding KeepCostume}" />
-              <CheckBox Content="Generate reciprocal entries" ToolTip="Creates both participant A + B and participant B + A activation entries." IsChecked="{Binding ReciprocalFusion}" Visibility="{Binding IsAdvanced, Converter={StaticResource BoolToVisibility}}" />
-            </WrapPanel>
-            <TextBlock Foreground="{DynamicResource SparkMutedBrush}" Text="Only fusion-specific donor presets are used here. Broad transformation donors are intentionally excluded." TextWrapping="Wrap" />
+                </StackPanel>
+              </Expander>
+              <DockPanel Margin="0,14,0,0">
+                <Button DockPanel.Dock="Left" Content="Back" Command="{Binding GuidedBackCommand}" />
+                <Button DockPanel.Dock="Right" Padding="24,9" Content="Create fusion section" Command="{Binding GuidedNextCommand}" />
+              </DockPanel>
+            </StackPanel>
+            <StackPanel Visibility="{Binding IsGuidedStep4, Converter={StaticResource BoolToVisibility}}">
+              <TextBlock FontSize="20" FontWeight="SemiBold" Text="Fusion added to this build" />
+              <TextBlock Margin="0,5,0,0" Foreground="{DynamicResource SparkMutedBrush}" Text="The fusion result is now the active character for optional follow-up changes. The recipe characters remain untouched." TextWrapping="Wrap" />
+            </StackPanel>
           </StackPanel>
         </Border>
         <Border Style="{StaticResource TaskPanelStyle}" AutomationProperties.Name="Transformation Chain visual graph task view" Visibility="{Binding IsGraph, Converter={StaticResource BoolToVisibility}}">
@@ -968,6 +1060,56 @@
             </ItemsControl>
           </StackPanel>
         </Border>
+        <Border Margin="0,0,0,10" Padding="14" Style="{DynamicResource CardBorderStyle}" Visibility="{Binding ShowBuildFinishArea, Converter={StaticResource BoolToVisibility}}">
+          <StackPanel>
+            <DockPanel>
+              <Button DockPanel.Dock="Right"
+                      Content="Undo last section"
+                      Command="{Binding UndoLastSectionCommand}"
+                      ToolTip="Removes only the most recently added in-memory section. No file is changed." />
+              <StackPanel>
+                <TextBlock FontSize="19" FontWeight="SemiBold" Text="This build" />
+                <TextBlock Foreground="{DynamicResource SparkMutedBrush}" Text="{Binding BuildSessionSummary}" TextWrapping="Wrap" />
+              </StackPanel>
+            </DockPanel>
+            <ItemsControl Margin="0,8,0,0" ItemsSource="{Binding CompletedSectionLabels}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <Border Margin="0,2" Padding="8,5" Background="{DynamicResource SparkSubtleBrush}" CornerRadius="4">
+                    <TextBlock Text="{Binding}" TextWrapping="Wrap" />
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <Button Margin="0,10,0,0"
+                    Padding="18,9"
+                    HorizontalAlignment="Left"
+                    Content="Add this section to the build"
+                    Command="{Binding CompleteSectionCommand}"
+                    Visibility="{Binding ShowAddSectionButton, Converter={StaticResource BoolToVisibility}}" />
+            <Border Margin="0,12,0,0" Padding="12" Background="{DynamicResource SparkSubtleBrush}" CornerRadius="6" Visibility="{Binding ShowFollowOn, Converter={StaticResource BoolToVisibility}}">
+              <StackPanel>
+                <TextBlock FontSize="18" FontWeight="SemiBold" Text="Customize more?" />
+                <TextBlock Margin="0,3,0,9" Foreground="{DynamicResource SparkMutedBrush}" TextWrapping="Wrap">
+                  <Run Text="Optional changes below will be added to this same JSON for " />
+                  <Run FontWeight="SemiBold" Text="{Binding FollowOnTargetName}" />
+                  <Run Text=". Blank fields stay omitted." />
+                </TextBlock>
+                <WrapPanel>
+                  <Button Content="Aura" Command="{Binding ChooseFollowOnCommand}" CommandParameter="AuraVisuals" ToolTip="Change aura and always-aura settings." />
+                  <Button Content="Add an attack" Command="{Binding ChooseFollowOnCommand}" CommandParameter="AdditionalBlast" ToolTip="Copy an attack from another character." />
+                  <Button Content="Edit an attack" Command="{Binding ChooseFollowOnCommand}" CommandParameter="PersonalizeAttack" ToolTip="Rename or recost an existing attack." />
+                  <Button Content="Intro / select animation" Command="{Binding ChooseFollowOnCommand}" CommandParameter="CustomizeCharacter" />
+                  <Button Content="Costume / UI" Command="{Binding ChooseFollowOnCommand}" CommandParameter="CostumeUi" />
+                  <Button Content="Audio" Command="{Binding ChooseFollowOnCommand}" CommandParameter="Audio" />
+                  <Button Content="Add transformation" Command="{Binding ChooseFollowOnCommand}" CommandParameter="Transformation" />
+                  <Button Padding="18,7" FontWeight="SemiBold" Content="Done — review &amp; export" Command="{Binding FinishBuildCommand}" />
+                </WrapPanel>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+        </Border>
+        <StackPanel Visibility="{Binding ShowBuildFinishArea, Converter={StaticResource BoolToVisibility}}">
         <Border Margin="0,0,0,10" Padding="12" Style="{DynamicResource CardBorderStyle}">
           <StackPanel>
             <TextBlock FontSize="17" FontWeight="SemiBold" Text="Live slot / conflict status" />
@@ -1012,7 +1154,9 @@
             <TextBlock Margin="0,6,0,0" TextWrapping="Wrap" Text="{Binding Status}" />
           </StackPanel>
         </Border>
+        </StackPanel>
       </StackPanel>
     </ScrollViewer>
+    </Grid>
   </Grid>
 </UserControl>

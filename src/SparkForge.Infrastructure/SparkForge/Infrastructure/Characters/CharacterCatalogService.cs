@@ -24,6 +24,8 @@ public sealed class CharacterCatalogService : ICharacterCatalogService
 
     private const string VanillaResource = "SparkForge.Data.VanillaCharacters.json";
 
+    private const string DlcResource = "SparkForge.Data.KnownDlcCharacterIds.json";
+
     private static readonly JsonSerializerOptions SerializerOptions = new JsonSerializerOptions
     {
         PropertyNameCaseInsensitive = true
@@ -72,8 +74,9 @@ public sealed class CharacterCatalogService : ICharacterCatalogService
         string normalized = Normalize(query.Text);
         string exactId = query.Text.Trim();
         return (from result in (from record in catalog.Characters
-                                where query.IncludeVanilla || !record.IsVanilla
-                                where query.IncludeModded || !record.IsCustom
+                                where query.IncludeVanilla || record.RosterKind != CharacterRosterKind.Vanilla
+                                where query.IncludeDlc || record.RosterKind != CharacterRosterKind.Dlc
+                                where query.IncludeModded || record.RosterKind != CharacterRosterKind.Mod
                                 where query.IncludeHidden || !record.IsHidden
                                 where query.IncludeChrono || !record.IsChrono
                                 where query.Sources == null || (record.Sources ?? new global::_003C_003Ez__ReadOnlySingleElementList<CharacterSource>(record.Source)).Any(query.Sources.Contains)
@@ -92,7 +95,17 @@ public sealed class CharacterCatalogService : ICharacterCatalogService
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(id, "id");
         string text = id.Trim();
-        return new CharacterRecord(text, string.IsNullOrWhiteSpace(name) ? text : name.Trim(), null, null, CharacterSource.Manual, null, IsVanilla: false, !LooksVanillaId(text), new global::_003C_003Ez__ReadOnlySingleElementList<CharacterSource>(CharacterSource.Manual));
+        return new CharacterRecord(
+            text,
+            string.IsNullOrWhiteSpace(name) ? text : name.Trim(),
+            null,
+            null,
+            CharacterSource.Manual,
+            null,
+            IsVanilla: false,
+            IsCustom: true,
+            new global::_003C_003Ez__ReadOnlySingleElementList<CharacterSource>(CharacterSource.Manual),
+            RosterKind: CharacterRosterKind.Mod);
     }
 
     public async Task<IReadOnlyList<CharacterRecord>> ImportCustomAsync(string path, CancellationToken cancellationToken = default(CancellationToken))
@@ -150,8 +163,24 @@ public sealed class CharacterCatalogService : ICharacterCatalogService
 
     private Dictionary<string, CharacterRecord> LoadVanilla()
     {
+        using Stream dlcJson = resources.GetManifestResourceStream(DlcResource) ?? throw new InvalidOperationException("Embedded DLC classification resource '" + DlcResource + "' is missing.");
+        HashSet<string> dlcIds = (JsonSerializer.Deserialize<string[]>(dlcJson, SerializerOptions) ?? Array.Empty<string>())
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
         using Stream utf8Json = resources.GetManifestResourceStream("SparkForge.Data.VanillaCharacters.json") ?? throw new InvalidOperationException("Embedded catalog resource 'SparkForge.Data.VanillaCharacters.json' is missing.");
-        return (JsonSerializer.Deserialize<VanillaRow[]>(utf8Json, SerializerOptions) ?? throw new InvalidDataException("The embedded vanilla catalog contains JSON null.")).ToDictionary<VanillaRow, string, CharacterRecord>((VanillaRow row) => row.Id, (VanillaRow row) => new CharacterRecord(row.Id, row.Name, null, null, CharacterSource.AuthoritativeWorkbook, "Sparking Zero ID List (2).xlsx / Characters", IsVanilla: true, IsCustom: false, new global::_003C_003Ez__ReadOnlySingleElementList<CharacterSource>(CharacterSource.AuthoritativeWorkbook)), StringComparer.OrdinalIgnoreCase);
+        return (JsonSerializer.Deserialize<VanillaRow[]>(utf8Json, SerializerOptions) ?? throw new InvalidDataException("The embedded vanilla catalog contains JSON null.")).ToDictionary<VanillaRow, string, CharacterRecord>(
+            row => row.Id,
+            row => new CharacterRecord(
+                row.Id,
+                row.Name,
+                null,
+                null,
+                CharacterSource.AuthoritativeWorkbook,
+                "Embedded authoritative roster",
+                IsVanilla: true,
+                IsCustom: false,
+                new global::_003C_003Ez__ReadOnlySingleElementList<CharacterSource>(CharacterSource.AuthoritativeWorkbook),
+                RosterKind: dlcIds.Contains(row.Id) ? CharacterRosterKind.Dlc : CharacterRosterKind.Vanilla),
+            StringComparer.OrdinalIgnoreCase);
     }
 
     private async Task MergeCssAsync(Dictionary<string, CharacterRecord> records, string? path, CharacterSource source, bool hidden, bool chrono, List<string> warnings, CancellationToken cancellationToken)
@@ -250,7 +279,17 @@ public sealed class CharacterCatalogService : ICharacterCatalogService
             }
             else
             {
-                Merge(records, new CharacterRecord(item.Key, item.Key, null, null, CharacterSource.JsonMod, item.Value, IsVanilla: false, !LooksVanillaId(item.Key), new global::_003C_003Ez__ReadOnlySingleElementList<CharacterSource>(CharacterSource.JsonMod)));
+                Merge(records, new CharacterRecord(
+                    item.Key,
+                    item.Key,
+                    null,
+                    null,
+                    CharacterSource.JsonMod,
+                    item.Value,
+                    IsVanilla: false,
+                    IsCustom: true,
+                    new global::_003C_003Ez__ReadOnlySingleElementList<CharacterSource>(CharacterSource.JsonMod),
+                    RosterKind: CharacterRosterKind.Mod));
             }
         }
         if (!errors.IsEmpty)
@@ -314,7 +353,8 @@ public sealed class CharacterCatalogService : ICharacterCatalogService
             IsVanilla = (value.IsVanilla || incoming.IsVanilla),
             IsCustom = (value.IsCustom || incoming.IsCustom),
             IsHidden = (value.IsHidden || incoming.IsHidden),
-            IsChrono = (value.IsChrono || incoming.IsChrono)
+            IsChrono = (value.IsChrono || incoming.IsChrono),
+            RosterKind = value.RosterKind != CharacterRosterKind.Mod ? value.RosterKind : incoming.RosterKind
         };
     }
 
