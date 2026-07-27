@@ -31,12 +31,15 @@ var tests = new (string Name, Func<Task> Run)[]
     ("Graph validation labels imported slot four unsupported", TestGraphValidation),
     ("Graph generation preserves untouched imported slot four", TestGraphGenerationPreservesSlotFour),
     ("Draft graph slot collisions block export", TestDraftGraphSlotConflict),
+    ("Appending a graph route preserves unrelated imported JSON", TestGraphAppendPreservesUnrelatedJson),
+    ("JSON references expose their source filename", TestJsonReferenceFileName),
     ("Exact Unverum JSON replacement requires explicit approval", TestApprovedPackageJsonUpdate),
     ("Semantic JSON comparison ignores object instance identity", TestSemanticComparison),
     ("Tab headers use a theme-owned readable template", TestThemeOwnedTabHeaders),
     ("Inline Run bindings to read-only values are explicitly one-way", TestInlineRunBindings),
     ("Startup smoke mode exits through initialization completion", TestStartupSmokeMode),
-    ("Quick Build keeps donor modifiers adjacent and route scrolling isolated", TestQuickBuildInteractionLayout)
+    ("Quick Build keeps donor modifiers adjacent and route scrolling isolated", TestQuickBuildInteractionLayout),
+    ("Chain Wizard exposes guided branches, indexed files, conflicts, and terminal follow-up", TestChainWizardSurface)
 };
 
 var failures = new List<string>();
@@ -339,6 +342,67 @@ static Task TestDraftGraphSlotConflict()
     return Task.CompletedTask;
 }
 
+static Task TestGraphAppendPreservesUnrelatedJson()
+{
+    var documents = new JsonDocumentService();
+    var source = documents.Load(Encoding.UTF8.GetBytes(
+        """
+        {
+          "ZeroSparkVersion": 1,
+          "ExistingGroup": {
+            "UnrelatedCustomAction": {
+              "PrivateField": "keep-me",
+              "Nested": { "Value": 42 }
+            }
+          },
+          "TransformationChain": {
+            "SetTransformation(Existing)": {
+              "TargetCharacterID": "0000_00",
+              "Panel": 0,
+              "SlotNumber": 0,
+              "SelectAnimationToCopy": 0,
+              "ResultingCharacter": "0000_01",
+              "ConsumeBlastStock": 1,
+              "HPRecovery": 10000
+            }
+          }
+        }
+        """));
+    var service = new TransformationGraphService(documents);
+    var graph = service.Import(source, "ConnectionPack.json");
+    service.AddNode(graph, Character("0000_02", "Second result"));
+    var appended = service.Connect(graph, "0000_01", "0000_02");
+    appended.Panel = 0;
+    appended.Slot = 1;
+    var preview = service.Generate(graph);
+
+    Assert(
+        JsonSemanticComparer.AreEquivalent(
+            source.Root["ExistingGroup"],
+            preview.Document.Root["ExistingGroup"]),
+        "Appending a route changed an unrelated imported group.");
+    Assert(
+        preview.Document.Root["TransformationChain"] is JsonObject group
+        && group.ContainsKey("SetTransformation(Existing)")
+        && group.Count == 2,
+        "The appended route replaced existing transformation content instead of extending it.");
+    return Task.CompletedTask;
+}
+
+static Task TestJsonReferenceFileName()
+{
+    var reference = new JsonReference(
+        Path.Combine("mods", "ExampleConnectionPack.json"),
+        "Custom",
+        "Group",
+        "SetTransformation(Example)",
+        "0000_00",
+        "Target",
+        "SetTransformation");
+    Assert(reference.FileName == "ExampleConnectionPack.json", "The associated-reference filename was not exposed.");
+    return Task.CompletedTask;
+}
+
 static Task TestApprovedPackageJsonUpdate()
 {
     var root = Path.Combine(Path.GetTempPath(), "SparkForge-RecoveryTests", Guid.NewGuid().ToString("N"));
@@ -466,6 +530,37 @@ static Task TestQuickBuildInteractionLayout()
         "The route editor does not isolate its mouse-wheel input.");
     Assert(workspace.Contains("Height=\"500\"", StringComparison.Ordinal),
         "The route editor is not constrained to an independent viewport.");
+    return Task.CompletedTask;
+}
+
+static Task TestChainWizardSurface()
+{
+    var workspace = ReadRepositoryFile("src", "SparkForge.App", "views", "QuickBuildWorkspace.xaml");
+    foreach (var required in new[]
+             {
+                 "Transformation Chain Wizard",
+                 "Does this chain branch?",
+                 "Straight line",
+                 "Branching paths",
+                 "Matching files found in configured JSON folders",
+                 "Conflict checks include this draft and indexed JSON files",
+                 "Ending character to customize next",
+                 "AdvancedGraphButtonLabel"
+             })
+    {
+        Assert(workspace.Contains(required, StringComparison.Ordinal), $"The Chain Wizard is missing '{required}'.");
+    }
+    Assert(
+        workspace.Contains("Visibility=\"{Binding ShowAdvancedGraph", StringComparison.Ordinal)
+        && workspace.Contains("Visibility=\"{Binding ShowWizardMap", StringComparison.Ordinal),
+        "The free-form graph is not separated from the default guided chain surface.");
+
+    var mainWindow = ReadRepositoryFile("src", "SparkForge.App", "MainWindow.xaml");
+    Assert(mainWindow.Contains("Header=\"File\"", StringComparison.Ordinal)
+           && mainWindow.Contains("Open selected transformation in Chain Wizard", StringComparison.Ordinal),
+        "Associated JSON references do not expose filenames and direct Chain Wizard loading.");
+    Assert(mainWindow.Contains("CharacterSortChoices", StringComparison.Ordinal),
+        "The character catalog does not expose its requested sort choices.");
     return Task.CompletedTask;
 }
 

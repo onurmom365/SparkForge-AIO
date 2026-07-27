@@ -101,7 +101,11 @@ public sealed class ConvergenceWorkspaceViewModel : INotifyPropertyChanged, IDis
 
     private string characterSearchText = string.Empty;
 
+    private string selectedCharacterSort = "Name A–Z";
+
     private CharacterRecord? selectedCharacter;
+
+    private JsonReference? selectedAssociatedReference;
 
     private string portraitPath = string.Empty;
 
@@ -259,6 +263,14 @@ public sealed class ConvergenceWorkspaceViewModel : INotifyPropertyChanged, IDis
 
     public IReadOnlyList<string> ThemeChoices { get; } = AppThemeService.Choices;
 
+    public IReadOnlyList<string> CharacterSortChoices { get; } = new[]
+    {
+        "Name A–Z",
+        "Name Z–A",
+        "Character ID",
+        "Roster: Vanilla, DLC, Mod"
+    };
+
     public ObservableCollection<CharacterRecord> Characters { get; } = new ObservableCollection<CharacterRecord>();
 
     public ObservableCollection<JsonReference> AssociatedReferences { get; } = new ObservableCollection<JsonReference>();
@@ -326,6 +338,21 @@ public sealed class ConvergenceWorkspaceViewModel : INotifyPropertyChanged, IDis
         set
         {
             if (SetField(ref characterSearchText, value, "CharacterSearchText"))
+            {
+                FilterCharacters();
+            }
+        }
+    }
+
+    public string SelectedCharacterSort
+    {
+        get
+        {
+            return selectedCharacterSort;
+        }
+        set
+        {
+            if (SetField(ref selectedCharacterSort, value, "SelectedCharacterSort"))
             {
                 FilterCharacters();
             }
@@ -423,6 +450,25 @@ public sealed class ConvergenceWorkspaceViewModel : INotifyPropertyChanged, IDis
             }
         }
     }
+
+    public JsonReference? SelectedAssociatedReference
+    {
+        get
+        {
+            return selectedAssociatedReference;
+        }
+        set
+        {
+            if (SetField(ref selectedAssociatedReference, value, "SelectedAssociatedReference"))
+            {
+                ((RelayCommand)OpenAssociatedInChainCommand).NotifyCanExecuteChanged();
+            }
+        }
+    }
+
+    public string AssociatedReferenceSummary => AssociatedReferences.Count == 0
+        ? "No indexed JSON references were found for this character."
+        : $"{AssociatedReferences.Count} indexed instance(s) across {AssociatedReferences.Select(item => item.Path).Distinct(StringComparer.OrdinalIgnoreCase).Count()} file(s). Select a transformation entry to open a read-only working copy in the Chain Wizard.";
 
     public string PortraitPath
     {
@@ -1799,6 +1845,8 @@ public sealed class ConvergenceWorkspaceViewModel : INotifyPropertyChanged, IDis
 
     public ICommand UseSelectedCharacterCommand { get; }
 
+    public ICommand OpenAssociatedInChainCommand { get; }
+
     public ICommand UseSelectedDonorCommand { get; }
 
     public ICommand NewDonorCommand { get; }
@@ -1937,6 +1985,11 @@ public sealed class ConvergenceWorkspaceViewModel : INotifyPropertyChanged, IDis
             return (object)builderPreview != null && builderPreview.IsValid && Project.HasProject && (previewConflictCount == 0 || ConfirmBuilderConflict);
         });
         UseSelectedCharacterCommand = new RelayCommand(UseSelectedCharacter, (object? _) => (object)SelectedCharacter != null);
+        OpenAssociatedInChainCommand = new RelayCommand(delegate
+        {
+            OpenAssociatedInChain();
+        }, (object? _) => QuickBuild != null
+            && SelectedAssociatedReference?.ActionName?.Equals("SetTransformation", StringComparison.Ordinal) == true);
         UseSelectedDonorCommand = new RelayCommand(delegate
         {
             UseSelectedDonor();
@@ -2144,7 +2197,15 @@ public sealed class ConvergenceWorkspaceViewModel : INotifyPropertyChanged, IDis
         }
         string selectedId = SelectedCharacter?.Id;
         Characters.Clear();
-        foreach (CharacterRecord item in catalogService.Search(catalog, new CharacterSearchQuery(CharacterSearchText, null, IncludeVanilla: true, IncludeModded: true, IncludeHidden: true, IncludeChrono: true, 500)))
+        IEnumerable<CharacterRecord> results = catalogService.Search(catalog, new CharacterSearchQuery(CharacterSearchText, null, IncludeVanilla: true, IncludeModded: true, IncludeHidden: true, IncludeChrono: true, MaximumResults: 5000));
+        results = SelectedCharacterSort switch
+        {
+            "Name Z–A" => results.OrderByDescending(item => item.Name, StringComparer.OrdinalIgnoreCase).ThenBy(item => item.Id, StringComparer.OrdinalIgnoreCase),
+            "Character ID" => results.OrderBy(item => item.Id, StringComparer.OrdinalIgnoreCase).ThenBy(item => item.Name, StringComparer.OrdinalIgnoreCase),
+            "Roster: Vanilla, DLC, Mod" => results.OrderBy(item => item.RosterKind).ThenBy(item => item.Name, StringComparer.OrdinalIgnoreCase).ThenBy(item => item.Id, StringComparer.OrdinalIgnoreCase),
+            _ => results.OrderBy(item => item.Name, StringComparer.OrdinalIgnoreCase).ThenBy(item => item.Id, StringComparer.OrdinalIgnoreCase)
+        };
+        foreach (CharacterRecord item in results)
         {
             Characters.Add(item);
         }
@@ -2352,6 +2413,7 @@ public sealed class ConvergenceWorkspaceViewModel : INotifyPropertyChanged, IDis
         try
         {
             index = await indexService.ScanAsync(roots, progress, scan.Token).ConfigureAwait(continueOnCapturedContext: true);
+            QuickBuild?.SetReferenceIndex(index);
             Conflicts.ReplaceWith(diagnosticsService.FindConflicts(index));
             Duplicates.ReplaceWith(diagnosticsService.FindDuplicates(index));
             RefreshCharacterReferences();
@@ -2380,6 +2442,28 @@ public sealed class ConvergenceWorkspaceViewModel : INotifyPropertyChanged, IDis
         {
             AssociatedReferences.ReplaceWith(indexService.FindReferences(index, SelectedCharacter.Id));
             TransformMap.ReplaceWith(diagnosticsService.BuildTransformMap(index, SelectedCharacter.Id));
+        }
+        SelectedAssociatedReference = AssociatedReferences.FirstOrDefault(item => item.ActionName?.Equals("SetTransformation", StringComparison.Ordinal) == true)
+            ?? AssociatedReferences.FirstOrDefault();
+        OnPropertyChanged("AssociatedReferenceSummary");
+        ((RelayCommand)OpenAssociatedInChainCommand).NotifyCanExecuteChanged();
+    }
+
+    private void OpenAssociatedInChain()
+    {
+        if (QuickBuild == null || SelectedCharacter == null || SelectedAssociatedReference == null)
+        {
+            return;
+        }
+        if (!string.Equals(SelectedAssociatedReference.ActionName, "SetTransformation", StringComparison.Ordinal))
+        {
+            StatusMessage = "Choose a SetTransformation reference to open it in the Chain Wizard.";
+            return;
+        }
+        if (QuickBuild.ImportChainJson(SelectedAssociatedReference.Path, SelectedCharacter))
+        {
+            SelectedDestinationIndex = 2;
+            StatusMessage = $"Loaded {SelectedAssociatedReference.FileName} into the Chain Wizard as an in-memory working copy. No disk file was changed.";
         }
     }
 

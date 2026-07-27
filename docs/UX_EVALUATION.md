@@ -28,6 +28,11 @@ This evaluation is based on the recovered native source, the current Quick Build
 - Constrained the route editor to the graph viewport and captured its mouse wheel so route scrolling no longer moves the surrounding Quick Build page.
 - Replaced the Quick Build task rail with a large, compact workflow launcher.
 - Added four-screen Fusion and Clone guidance with one decision group per screen.
+- Replaced the default free-form transformation canvas with a five-step Chain Wizard for start/import, chain shape, one route, route options, and review/continuation.
+- Added a compact route map, immediate indexed/draft conflict state, explicit terminal-result selection, and follow-up customization for any ending character.
+- Kept the free-form canvas as an Advanced view backed by the same graph document.
+- Added indexed matching-file discovery and one-click, read-only Chain Wizard loading from the character catalog.
+- Added character sorting by name, ID, and Vanilla/DLC/Mod roster.
 - Added a composable build session: completed sections can flow into optional aura, attack, animation, costume/UI, audio, or transformation work and export as one sparse JSON.
 - Added Vanilla, DLC, and Mod tags to catalog results, character cards, and the picker.
 - Split the redundant transformation example into a two-link forward chain and a separate transformation-with-revert starter.
@@ -70,13 +75,13 @@ This evaluation is based on the recovered native source, the current Quick Build
 
 ## Wizard guidance
 
-A Windows-style wizard helps when steps have real prerequisites or a safe order. It is now used for Clone and Fusion, and remains appropriate for:
+A Windows-style wizard helps when steps have real prerequisites or a safe order. It is now used for Clone, Fusion, and Transformation Chains, and remains appropriate for:
 
 - first-run dependency discovery;
 - the first package/export setup;
 - an optional beginner transformation walkthrough.
 
-It does not replace the normal Quick Build workspace. Repeat users can enter any focused tool from the launcher, while guided Clone and Fusion keep their prerequisite order. Both paths end in the same combined-build review and export surface.
+It does not replace the normal Quick Build workspace. Repeat users can enter any focused tool from the launcher. The Chain Wizard keeps the free-form canvas available as an Advanced view, and every guided path ends in the same combined-build review and export surface.
 
 ## Documentation model
 
@@ -107,7 +112,9 @@ The in-app article should give the short answer. `docs/USER_GUIDE.md` provides t
 
 - Tab text remains readable in Light and Dark themes in normal, hover, selected, disabled, and keyboard-focus states.
 - A common Customize Character donor/substitution edit requires no Expander.
-- A selected graph line can be identified and edited without reconnecting it.
+- A selected wizard route can be identified and edited without reconnecting it.
+- Straight and branching chains can be built without opening the Advanced graph.
+- Every indexed character reference shows its filename and transformation files can be loaded without a disk write.
 - Route-pane wheel input does not scroll the outer page.
 - Simple mode never offers unsupported SlotNumber values.
 - Every command that changes state reports success, refusal, or a concrete next step.

@@ -6,7 +6,7 @@ The recovered source contains the complete native rc.2 user-facing surface:
 - package routing, template selection, `mod.json`, JSON registration, and mirror workflows;
 - native character catalog, search, portrait lookup, and optional DP editor integration;
 - Quick Build tasks for clone, rename, customize character, aura/visuals, transformations, transformation chains, fusion, additional blasts, personalized attacks, costume/UI, audio, and advanced schema actions;
-- visual transformation graph import, editing, revert footnotes, undo, arrange, fit, conflict scanning, and export;
+- guided straight/branching transformation-chain import, editing, terminal-result continuation, revert footnotes, live conflict feedback, and export, with the free-form graph retained as an Advanced view;
 - diagnostics, JSON reference indexing, snapshots, document maintenance, and upload preparation;
 - resources/templates, field guidance, tutorial/FAQ content, and dependency settings;
 - simple/advanced modes and light/dark themes.
@@ -31,5 +31,8 @@ The first post-recovery release-polish batch now addresses these reported usabil
 - existing package JSON replacement is offered only after explicit confirmation and preserves `mod.json` and all other package files;
 - Customize Character exposes the documented intro/select animation, Skill 1/2, Blast 1/2, Ultimate, and cross-slot substitution fields as sparse choices;
 - text now inherits selected/hovered control foregrounds, and button, combo item, and tab states use theme-aware contrast.
+- associated character references now show source filenames and can load complete transformation JSON documents directly into the Chain Wizard without writing to disk;
+- the character catalog can sort by name, ID, or Vanilla/DLC/Mod roster classification;
+- imported connection packs can be extended while unrelated groups, unknown actions, and unknown fields remain preserved.
 
-The broader visual redesign and a portrait rendered inside every graph node remain separate follow-up work.
+Portraits inside every Advanced graph node remain a separate follow-up; the default wizard uses a compact route map and explicit terminal-result selection instead.

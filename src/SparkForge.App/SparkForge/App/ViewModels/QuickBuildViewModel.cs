@@ -218,6 +218,8 @@ public sealed class QuickBuildViewModel : INotifyPropertyChanged, IDisposable
 
     private CharacterRecord? followOnTarget;
 
+    private ChainJsonMatch? selectedChainJsonMatch;
+
     public IReadOnlyList<QuickBuildTaskChoice> TaskChoices { get; }
 
     public IReadOnlyList<QuickBuildTaskGroup> TaskGroups { get; }
@@ -323,6 +325,8 @@ public sealed class QuickBuildViewModel : INotifyPropertyChanged, IDisposable
 
     public ObservableCollection<CharacterSelectionCardViewModel> GraphCharacterCards { get; } = new ObservableCollection<CharacterSelectionCardViewModel>();
 
+    public ObservableCollection<ChainJsonMatch> ChainJsonMatches { get; } = new ObservableCollection<ChainJsonMatch>();
+
     public ObservableCollection<string> AuraKeyChoices { get; } = new ObservableCollection<string> { string.Empty };
 
     public ObservableCollection<PathSettingRowViewModel> PathSettings { get; }
@@ -342,6 +346,27 @@ public sealed class QuickBuildViewModel : INotifyPropertyChanged, IDisposable
     public CharacterSelectionCardViewModel PersonalizeSupport2Card { get; }
 
     public TransformationGraphWorkspaceViewModel Graph { get; }
+
+    public ChainJsonMatch? SelectedChainJsonMatch
+    {
+        get
+        {
+            return selectedChainJsonMatch;
+        }
+        set
+        {
+            if (SetField(ref selectedChainJsonMatch, value, "SelectedChainJsonMatch"))
+            {
+                ((RelayCommand)ImportSelectedChainJsonCommand).NotifyCanExecuteChanged();
+            }
+        }
+    }
+
+    public bool HasChainJsonMatches => ChainJsonMatches.Count > 0;
+
+    public string ChainJsonMatchSummary => HasChainJsonMatches
+        ? $"{ChainJsonMatches.Count} indexed JSON file{(ChainJsonMatches.Count == 1 ? string.Empty : "s")} already reference this character."
+        : "No matching transformation JSON is currently indexed for this character.";
 
     public Func<BuilderPreview>? AdvancedPreviewProvider { get; set; }
 
@@ -416,9 +441,9 @@ public sealed class QuickBuildViewModel : INotifyPropertyChanged, IDisposable
 
     public bool IsGuidedStep4 => IsGuidedWorkflow && guidedStep == 4;
 
-    public bool ShowBuildFinishArea => !IsGuidedWorkflow || IsGuidedStep4;
+    public bool ShowBuildFinishArea => IsGraph ? Graph.IsWizardStep5 : !IsGuidedWorkflow || IsGuidedStep4;
 
-    public bool ShowAddSectionButton => !IsGuidedWorkflow && !currentSectionCommitted;
+    public bool ShowAddSectionButton => !IsGraph && !IsGuidedWorkflow && !currentSectionCommitted;
 
     public bool ShowFollowOn
     {
@@ -487,6 +512,7 @@ public sealed class QuickBuildViewModel : INotifyPropertyChanged, IDisposable
                 PrimaryCard.Character = value;
                 SyncSession();
                 _ = ResolveCardAsync(PrimaryCard, value);
+                RefreshChainJsonMatches();
             }
         }
     }
@@ -1664,6 +1690,14 @@ public sealed class QuickBuildViewModel : INotifyPropertyChanged, IDisposable
 
     public ICommand ApplyGraphDonorCommand { get; }
 
+    public ICommand ImportChainJsonCommand { get; }
+
+    public ICommand ImportSelectedChainJsonCommand { get; }
+
+    public ICommand ChooseChainFollowOnCommand { get; }
+
+    public ICommand FinishChainBuildCommand { get; }
+
     public ICommand ChooseTaskCommand { get; }
 
     public ICommand ShowTaskLauncherCommand { get; }
@@ -1806,6 +1840,30 @@ public sealed class QuickBuildViewModel : INotifyPropertyChanged, IDisposable
             return false;
         });
         ApplyGraphDonorCommand = new RelayCommand(ApplyGraphDonor, (object? parameter) => parameter is TransformationGraphEdge && (object)SelectedGraphDonor != null);
+        ImportChainJsonCommand = new RelayCommand(delegate
+        {
+            string path = dialogs.PickOpenJson(project.Settings.LastOpenFolder);
+            if (!string.IsNullOrWhiteSpace(path))
+            {
+                ImportChainJson(path);
+            }
+        });
+        ImportSelectedChainJsonCommand = new RelayCommand(delegate
+        {
+            if (SelectedChainJsonMatch != null)
+            {
+                ImportChainJson(SelectedChainJsonMatch.Path, PrimaryCharacter);
+            }
+        }, (object? _) => SelectedChainJsonMatch != null);
+        ChooseChainFollowOnCommand = new RelayCommand(ChooseChainFollowOn, (object? _) => Graph.SelectedTerminalNode != null);
+        FinishChainBuildCommand = new RelayCommand(delegate
+        {
+            if (!currentSectionCommitted && !TryCompleteCurrentSection())
+            {
+                return;
+            }
+            FinishBuild();
+        }, (object? _) => Graph.Edges.Count > 0);
         project.PropertyChanged += ProjectPropertyChanged;
         UpdateExportDestination();
         RefreshPathRowsFromSettings();
@@ -1837,6 +1895,7 @@ public sealed class QuickBuildViewModel : INotifyPropertyChanged, IDisposable
     public void SetReferenceIndex(JsonReferenceIndexSnapshot? snapshot)
     {
         index = snapshot;
+        RefreshChainJsonMatches();
         ScheduleRecommendation();
     }
 
@@ -1844,7 +1903,75 @@ public sealed class QuickBuildViewModel : INotifyPropertyChanged, IDisposable
     {
         SelectedTask = TaskChoices.Single((QuickBuildTaskChoice item) => item.Task == task);
         PrimaryCharacter = character;
+        if (task == QuickBuildTask.TransformationChain && Graph.Nodes.Count == 0)
+        {
+            Graph.BeginWithCharacter(character);
+        }
         IsTaskLauncherVisible = false;
+    }
+
+    public bool ImportChainJson(string path, CharacterRecord? focusCharacter = null)
+    {
+        if (!Graph.ImportFromPath(path))
+        {
+            return false;
+        }
+        SelectedTask = TaskChoices.Single(item => item.Task == QuickBuildTask.TransformationChain);
+        if (focusCharacter != null)
+        {
+            PrimaryCharacter = focusCharacter;
+        }
+        ExportKind = QuickBuildExportKind.ExistingJson;
+        ExportDestination = Path.GetFullPath(path);
+        ExportJsonName = Path.GetFileName(path);
+        IsTaskLauncherVisible = false;
+        currentSectionCommitted = false;
+        preview = null;
+        Status = $"Loaded {Path.GetFileName(path)} into the Chain Wizard as an in-memory working copy. No file was changed. Exporting back to this path requires overwrite approval";
+        if (IsInside(project.Settings.GameRoot, path))
+        {
+            Status += " and a separate live-game confirmation.";
+        }
+        else
+        {
+            Status += ".";
+        }
+        foreach (TransformationGraphEdge edge in Graph.Edges)
+        {
+            RecommendGraphSlot(edge);
+        }
+        RefreshChainJsonMatches();
+        return true;
+    }
+
+    private void RefreshChainJsonMatches()
+    {
+        string? characterId = PrimaryCharacter?.Id;
+        string? selectedPath = SelectedChainJsonMatch?.Path;
+        ChainJsonMatches.Clear();
+        if (index != null && !string.IsNullOrWhiteSpace(characterId))
+        {
+            foreach (IGrouping<string, TransformationReference> group in index.Transformations
+                         .Where(item =>
+                             item.TargetCharacterId.Equals(characterId, StringComparison.OrdinalIgnoreCase)
+                             || item.ResultingCharacterId.Equals(characterId, StringComparison.OrdinalIgnoreCase))
+                         .GroupBy(item => item.Path, StringComparer.OrdinalIgnoreCase)
+                         .OrderBy(group => Path.GetFileName(group.Key), StringComparer.OrdinalIgnoreCase))
+            {
+                TransformationReference[] routes = group.ToArray();
+                ChainJsonMatches.Add(new ChainJsonMatch(
+                    group.Key,
+                    routes[0].SourceBucket,
+                    routes.Count(item => item.TargetCharacterId.Equals(characterId, StringComparison.OrdinalIgnoreCase)),
+                    routes.Count(item => item.ResultingCharacterId.Equals(characterId, StringComparison.OrdinalIgnoreCase)),
+                    routes.Count(item => item.IsRevertLike),
+                    routes.Count(item => !string.IsNullOrWhiteSpace(item.SupportCharacterId))));
+            }
+        }
+        SelectedChainJsonMatch = ChainJsonMatches.FirstOrDefault(item => item.Path.Equals(selectedPath, StringComparison.OrdinalIgnoreCase))
+            ?? ChainJsonMatches.FirstOrDefault();
+        OnPropertyChanged("HasChainJsonMatches");
+        OnPropertyChanged("ChainJsonMatchSummary");
     }
 
     private void ChooseTask(object? parameter)
@@ -1945,11 +2072,31 @@ public sealed class QuickBuildViewModel : INotifyPropertyChanged, IDisposable
         {
             return catalogService.CreateManual(Required(NewCharacterId, "New character ID"), DisplayName);
         }
+        if (IsGraph)
+        {
+            return Graph.SelectedTerminalNode?.Character;
+        }
         if (IsFusion || IsTransformation)
         {
             return ResultCharacter;
         }
         return PrimaryCharacter;
+    }
+
+    private void ChooseChainFollowOn(object? parameter)
+    {
+        CharacterRecord? terminal = Graph.SelectedTerminalNode?.Character;
+        if (terminal == null)
+        {
+            Status = "Choose an ending character before adding follow-up customization.";
+            return;
+        }
+        if (!currentSectionCommitted && !TryCompleteCurrentSection())
+        {
+            return;
+        }
+        followOnTarget = terminal;
+        ChooseFollowOn(parameter);
     }
 
     private void ChooseFollowOn(object? parameter)
@@ -2690,7 +2837,7 @@ public sealed class QuickBuildViewModel : INotifyPropertyChanged, IDisposable
         {
             SlotRecommendationResult slotRecommendationResult = IncludeDraftGraphOccupancy(
                 transformationGraphEdge,
-                slots.Recommend(index, new SlotRecommendationRequest(transformationGraphEdge.SourceNodeId, transformationGraphEdge.SupportCharacterId, transformationGraphEdge.ResultNodeId, transformationGraphEdge.Panel, transformationGraphEdge.Slot)));
+                slots.Recommend(RecommendationIndexForEdge(transformationGraphEdge), new SlotRecommendationRequest(transformationGraphEdge.SourceNodeId, transformationGraphEdge.SupportCharacterId, transformationGraphEdge.ResultNodeId, transformationGraphEdge.Panel, transformationGraphEdge.Slot)));
             Graph.SetSlotRecommendation(transformationGraphEdge, slotRecommendationResult);
             Status = slotRecommendationResult.Message;
             ((RelayCommand)UseGraphRecommendationCommand).NotifyCanExecuteChanged();
@@ -2777,6 +2924,24 @@ public sealed class QuickBuildViewModel : INotifyPropertyChanged, IDisposable
             baseline.RequestedIsUnsupported,
             baseline.IsIndexPartial,
             message);
+    }
+
+    private JsonReferenceIndexSnapshot? RecommendationIndexForEdge(TransformationGraphEdge edge)
+    {
+        if (index == null || string.IsNullOrWhiteSpace(edge.OriginalPath))
+        {
+            return index;
+        }
+        TransformationReference[] filtered = index.Transformations
+            .Where(item =>
+                !item.Path.Equals(edge.OriginalPath, StringComparison.OrdinalIgnoreCase)
+                || !string.Equals(item.GroupName, edge.OriginalGroupName, StringComparison.Ordinal)
+                || !string.Equals(item.EntryName, edge.OriginalEntryName, StringComparison.Ordinal))
+            .ToArray();
+        return index with
+        {
+            Transformations = filtered
+        };
     }
 
     private void UseGraphRecommendation(object? parameter)
@@ -3062,6 +3227,11 @@ public sealed class QuickBuildViewModel : INotifyPropertyChanged, IDisposable
         {
             MarkDraftChanged();
             RefreshGraphCharacterCards();
+            ((RelayCommand)FinishChainBuildCommand).NotifyCanExecuteChanged();
+            foreach (TransformationGraphEdge edge in Graph.Edges.Where(item => item.SlotRecommendation == null).ToArray())
+            {
+                RecommendGraphSlot(edge);
+            }
         }
         else if (e.PropertyName == "SelectedEdge" && Graph.SelectedEdge != null)
         {
@@ -3071,6 +3241,20 @@ public sealed class QuickBuildViewModel : INotifyPropertyChanged, IDisposable
         {
             graphCardSignature = string.Empty;
             RefreshGraphCharacterCards();
+            if (Graph.StartingNode != null)
+            {
+                PrimaryCharacter = Graph.StartingNode.Character;
+            }
+        }
+        else if (e.PropertyName == "SelectedTerminalNode" || e.PropertyName == "TerminalNodes")
+        {
+            ((RelayCommand)ChooseChainFollowOnCommand).NotifyCanExecuteChanged();
+            ((RelayCommand)FinishChainBuildCommand).NotifyCanExecuteChanged();
+        }
+        else if (e.PropertyName == "WizardStep")
+        {
+            OnPropertyChanged("ShowBuildFinishArea");
+            OnPropertyChanged("ShowAddSectionButton");
         }
     }
 
@@ -3134,7 +3318,7 @@ public sealed class QuickBuildViewModel : INotifyPropertyChanged, IDisposable
             new QuickBuildTaskChoice(QuickBuildTask.PersonalizeAttack, "Personalize Attack", "Rename or recost one existing move slot, with an optional second entry and support metadata.", "Character changes"),
             new QuickBuildTaskChoice(QuickBuildTask.CostumeUi, "Costume / UI", "Edit SetCostume and SetUIData paths in separate focused sections.", "Character changes"),
             new QuickBuildTaskChoice(QuickBuildTask.Audio, "Audio", "Only target and relevant ACB/object path fields are shown.", "Character changes"),
-            new QuickBuildTaskChoice(QuickBuildTask.TransformationChain, "Transformation Chain Graph", "Build or import branching chains visually. Reverts remain optional.", "Connections"),
+            new QuickBuildTaskChoice(QuickBuildTask.TransformationChain, "Transformation Chain Wizard", "Build or import straight and branching chains one clear route at a time. Reverts remain optional.", "Connections"),
             new QuickBuildTaskChoice(QuickBuildTask.RenameIdentity, "Rename / Identity", "Create a focused name/form override. Modded rename behavior remains explicitly experimental.", "More"),
             new QuickBuildTaskChoice(QuickBuildTask.AdvancedAction, "Advanced Action Builder", "Use the complete schema-driven field surface for every documented family and raw fields.", "More")
         });

@@ -57,23 +57,29 @@ Every substitution requires the donor in the same card. Unselected donor fields 
 
 ## Build a transformation chain
 
-The graph separates character selection from route editing:
+The Chain Wizard is the default chain experience:
 
-1. Add the characters that belong in the chain.
-2. Pin or select the starting character.
-3. Choose a **Source character** and **Result character**, then connect them.
-4. Click the resulting line. The right-hand route editor now describes that exact source-to-result line.
-5. Change panel, slot, animation, donor, cost, or recovery in the route editor. These changes apply immediately; do not reconnect the route.
+1. Choose the starting character or import an existing working JSON.
+2. Tell SparkForge whether the chain is a straight line or has branching paths.
+3. Choose one exact source and result, then create that route.
+4. Review panel, slot, animation, donor, cost, and recovery for only that route. Conflict feedback updates immediately.
+5. Review the route map. Continue from the selected result, add a branch, edit any route, or finish.
 
-To make a branch:
+The starting character stays pinned while later routes are created. Importing does not write to disk. SparkForge keeps the complete source document in memory, maps recognized transformations, and preserves unrelated groups, unrecognized actions, and unknown fields.
 
-1. Click the character where the branch begins.
-2. Choose **Use as source**.
-3. Choose the next result character.
-4. Connect source to result.
-5. Click the new line before editing its route settings.
+When the chain has more than one ending character, choose the desired ending character in the final step before adding aura, attack, animation, costume/UI, or other follow-up customization. All completed sections can remain in the same combined JSON.
 
-The selected route title and entry name identify which line is being edited. The starting-character marker is independent of the currently selected route, so building one branch does not replace the chain start.
+### Continue an existing connection pack
+
+The character catalog lists every indexed JSON reference with its filename, role, action, entry, and source bucket.
+
+1. Search for a character by name or ID.
+2. Select a `SetTransformation` reference.
+3. Choose **Open selected transformation in Chain Wizard**.
+4. Edit or append routes in memory.
+5. Review the complete preview, then explicitly approve the export destination and any overwrite.
+
+Quick Build also lists matching transformation files in the first Chain Wizard step. A match reports whether the character starts routes, ends routes, appears in reverts, or participates in fusion-style routes.
 
 ### Panels and slots
 
@@ -92,6 +98,8 @@ SparkForge never recommends Slot 4 or higher. An imported out-of-range slot is p
 
 Use **Check conflict** to inspect the selected panel/slot. **Use suggested free slot** applies a supported free value from 0–3. A branching source cannot safely use the same panel and slot for two competing results.
 
+Conflict checks cover the current in-memory chain and configured/indexed JSON folders. SparkForge cannot prove every slot occupied by the unmodified base game, so popular characters and all final output still require an in-game test.
+
 ### Revert footnotes
 
 A revert is attached to one transformed character; it is not another level in the forward hierarchy.
@@ -102,12 +110,9 @@ A revert is attached to one transformed character; it is not another level in th
 
 The compact footnote appears under that transformed node. Revert blast-stock cost is always 0. Use **Undo** for the last graph change or **Restore import/start state** to return to the most recent import or clean starting point.
 
-### Graph navigation
+### Advanced graph
 
-- Drag empty graph space to pan.
-- Use the mouse wheel over the graph to zoom.
-- Use **Arrange graph** for automatic placement and **Fit graph** to frame all nodes.
-- Scroll over the right-hand route editor to move through route fields without moving the surrounding Quick Build page.
+Choose **Open advanced graph** only when free-form placement or direct graph manipulation is useful. The same chain document backs both views; switching views does not discard wizard work.
 
 ## Preview, validate, and export
 

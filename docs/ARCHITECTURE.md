@@ -36,8 +36,8 @@ The WPF application contains:
 
 - command and view-model orchestration,
 - reusable character selection and portrait cards,
-- the launcher, guided Fusion/Clone steps, and combined-build continuation surface,
-- the visual transformation graph,
+- the launcher, guided Fusion/Clone/Transformation Chain steps, and combined-build continuation surface,
+- a route-summary Chain Wizard backed by the same transformation graph document and an optional Advanced free-form canvas,
 - project, diagnostics, resources, settings, and Quick Build workspaces,
 - export and package dialogs, and
 - light/dark theme resources.
@@ -53,3 +53,4 @@ The WPF application contains:
 - Live-tool or game-path writes require explicit workflow confirmation.
 - Portable mode confines mutable SparkForge data to the application directory.
 - Tests and smoke runs must use isolated temporary or portable directories.
+- Indexed or associated JSON files are imported as in-memory working copies. Loading never writes to the source path; overwrite and live-path checks remain part of the final export pipeline.

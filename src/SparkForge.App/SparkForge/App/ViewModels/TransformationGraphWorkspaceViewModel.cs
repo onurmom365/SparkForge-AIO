@@ -50,6 +50,14 @@ public sealed class TransformationGraphWorkspaceViewModel : INotifyPropertyChang
 
     private bool addRevertForNewNodes;
 
+    private int wizardStep = 1;
+
+    private bool isBranching;
+
+    private bool showAdvancedGraph;
+
+    private TransformationGraphNode? selectedTerminalNode;
+
     private Guid visualRevision;
 
     private string status = "Add character nodes, then connect them into a chain or branch.";
@@ -64,7 +72,106 @@ public sealed class TransformationGraphWorkspaceViewModel : INotifyPropertyChang
 
     public ObservableCollection<GraphValidationFinding> Findings { get; } = new ObservableCollection<GraphValidationFinding>();
 
+    public ObservableCollection<ChainRouteSummary> RouteSummaries { get; } = new ObservableCollection<ChainRouteSummary>();
+
+    public ObservableCollection<TransformationGraphNode> TerminalNodes { get; } = new ObservableCollection<TransformationGraphNode>();
+
     public TransformationGraphDocument Graph => graph;
+
+    public int WizardStep => wizardStep;
+
+    public bool IsWizardStep1 => wizardStep == 1;
+
+    public bool IsWizardStep2 => wizardStep == 2;
+
+    public bool IsWizardStep3 => wizardStep == 3;
+
+    public bool IsWizardStep4 => wizardStep == 4;
+
+    public bool IsWizardStep5 => wizardStep == 5;
+
+    public string WizardProgressLabel => $"Step {wizardStep} of 5 · {WizardStepName()}";
+
+    public bool IsBranching
+    {
+        get
+        {
+            return isBranching;
+        }
+        private set
+        {
+            if (SetField(ref isBranching, value, "IsBranching"))
+            {
+                OnPropertyChanged("ChainShapeLabel");
+            }
+        }
+    }
+
+    public string ChainShapeLabel => IsBranching ? "Branching paths" : "Straight line";
+
+    public bool ShowAdvancedGraph
+    {
+        get
+        {
+            return showAdvancedGraph;
+        }
+        private set
+        {
+            if (SetField(ref showAdvancedGraph, value, "ShowAdvancedGraph"))
+            {
+                OnPropertyChanged("ShowWizardMap");
+                OnPropertyChanged("AdvancedGraphButtonLabel");
+            }
+        }
+    }
+
+    public bool ShowWizardMap => !ShowAdvancedGraph;
+
+    public string AdvancedGraphButtonLabel => ShowAdvancedGraph ? "Return to guided chain" : "Open advanced graph";
+
+    public bool HasImportedSource => !string.IsNullOrWhiteSpace(graph.SourcePath);
+
+    public string ImportedSourceLabel => HasImportedSource
+        ? Path.GetFileName(graph.SourcePath) + " · imported read-only; disk is unchanged"
+        : "No existing JSON imported";
+
+    public bool HasRoutes => RouteSummaries.Count > 0;
+
+    public bool HasBlockingRouteConflict => RouteSummaries.Any(item => item.HasConflict);
+
+    public string LiveConflictSummary
+    {
+        get
+        {
+            int count = RouteSummaries.Count(item => item.HasConflict);
+            if (count > 0)
+            {
+                return $"{count} route conflict{(count == 1 ? string.Empty : "s")} need attention before export.";
+            }
+            return RouteSummaries.Count == 0
+                ? "No routes yet. Conflicts are checked as soon as a route is created."
+                : "No indexed or in-progress route conflicts are currently known.";
+        }
+    }
+
+    public TransformationGraphNode? SelectedTerminalNode
+    {
+        get
+        {
+            return selectedTerminalNode;
+        }
+        set
+        {
+            if (SetField(ref selectedTerminalNode, value, "SelectedTerminalNode"))
+            {
+                OnPropertyChanged("SelectedTerminalLabel");
+            }
+        }
+    }
+
+    public string SelectedTerminalLabel => SelectedTerminalNode == null
+        ? "Choose an ending character to customize"
+        : SelectedTerminalNode.Character.Name + " · " + SelectedTerminalNode.Id;
 
     public Guid VisualRevision
     {
@@ -432,6 +539,22 @@ public sealed class TransformationGraphWorkspaceViewModel : INotifyPropertyChang
 
     public ICommand AddNodeCommand { get; }
 
+    public ICommand ChooseStartingCharacterCommand { get; }
+
+    public ICommand ChooseNextCharacterCommand { get; }
+
+    public ICommand UseStraightChainCommand { get; }
+
+    public ICommand UseBranchingChainCommand { get; }
+
+    public ICommand WizardBackCommand { get; }
+
+    public ICommand FinishRouteCommand { get; }
+
+    public ICommand SelectRouteCommand { get; }
+
+    public ICommand ToggleAdvancedGraphCommand { get; }
+
     public ICommand EditSelectedNodeCommand { get; }
 
     public ICommand SetSelectedAsStartCommand { get; }
@@ -486,6 +609,48 @@ public sealed class TransformationGraphWorkspaceViewModel : INotifyPropertyChang
         AddNodeCommand = new RelayCommand(delegate
         {
             transformationGraphWorkspaceViewModel.AddNode();
+        });
+        ChooseStartingCharacterCommand = new RelayCommand(delegate
+        {
+            transformationGraphWorkspaceViewModel.ChooseStartingCharacter();
+        });
+        ChooseNextCharacterCommand = new RelayCommand(delegate
+        {
+            transformationGraphWorkspaceViewModel.ChooseNextCharacter();
+        }, (object? _) => transformationGraphWorkspaceViewModel.ConnectionSource != null);
+        UseStraightChainCommand = new RelayCommand(delegate
+        {
+            transformationGraphWorkspaceViewModel.ChooseChainShape(branching: false);
+        });
+        UseBranchingChainCommand = new RelayCommand(delegate
+        {
+            transformationGraphWorkspaceViewModel.ChooseChainShape(branching: true);
+        });
+        WizardBackCommand = new RelayCommand(delegate
+        {
+            transformationGraphWorkspaceViewModel.SetWizardStep(Math.Max(1, transformationGraphWorkspaceViewModel.wizardStep - 1));
+        }, (object? _) => transformationGraphWorkspaceViewModel.wizardStep > 1);
+        FinishRouteCommand = new RelayCommand(delegate
+        {
+            transformationGraphWorkspaceViewModel.FinishRoute();
+        }, (object? _) => transformationGraphWorkspaceViewModel.SelectedEdge != null);
+        SelectRouteCommand = new RelayCommand(delegate (object? parameter)
+        {
+            TransformationGraphEdge? edge = parameter switch
+            {
+                ChainRouteSummary summary => summary.Edge,
+                TransformationGraphEdge value => value,
+                _ => null
+            };
+            if (edge != null)
+            {
+                transformationGraphWorkspaceViewModel.SelectRoute(edge);
+                transformationGraphWorkspaceViewModel.SetWizardStep(4);
+            }
+        }, (object? parameter) => parameter is ChainRouteSummary or TransformationGraphEdge);
+        ToggleAdvancedGraphCommand = new RelayCommand(delegate
+        {
+            transformationGraphWorkspaceViewModel.ShowAdvancedGraph = !transformationGraphWorkspaceViewModel.ShowAdvancedGraph;
         });
         EditSelectedNodeCommand = new RelayCommand(delegate
         {
@@ -566,6 +731,7 @@ public sealed class TransformationGraphWorkspaceViewModel : INotifyPropertyChang
         NewGraphCommand = new RelayCommand(delegate
         {
             transformationGraphWorkspaceViewModel.SetGraph(service.Create(), "Started a new in-memory transformation graph.");
+            transformationGraphWorkspaceViewModel.SetWizardStep(1);
         });
         RefreshCollections();
         baselineState = CreateState("initial graph");
@@ -584,6 +750,7 @@ public sealed class TransformationGraphWorkspaceViewModel : INotifyPropertyChang
     public void SetSlotRecommendation(TransformationGraphEdge edge, SlotRecommendationResult recommendation)
     {
         edge.SlotRecommendation = recommendation;
+        RefreshDerivedState();
         VisualRevision = Guid.NewGuid();
     }
 
@@ -609,6 +776,7 @@ public sealed class TransformationGraphWorkspaceViewModel : INotifyPropertyChang
             }
             OnPropertyChanged("SelectedEdgeHasUnsupportedSlot");
             OnPropertyChanged("SelectedSlotStatus");
+            RefreshDerivedState();
             VisualRevision = Guid.NewGuid();
             Status = "Updated " + SelectedEdge.EntryName + ". Use Undo if the change was accidental.";
         }
@@ -631,8 +799,138 @@ public sealed class TransformationGraphWorkspaceViewModel : INotifyPropertyChang
         SelectedNode = result;
         RevertTargetNode = source;
         SetConnectionPair(source, result);
+        SetWizardStep(4);
         Status = $"Created {source.Character.Name} → {result.Character.Name}. The starting character remains {StartingNode?.Character.Name}; use Continue from result only when the next route should begin at {result.Character.Name}.";
         return SelectedEdge;
+    }
+
+    public void BeginWithCharacter(CharacterRecord character)
+    {
+        ArgumentNullException.ThrowIfNull(character, "character");
+        bool isNew = graph.Nodes.All(item => !item.Id.Equals(character.Id, StringComparison.OrdinalIgnoreCase));
+        if (isNew)
+        {
+            CaptureUndoState("added starting character");
+        }
+        TransformationGraphNode node = service.AddNode(graph, character, 60 + Nodes.Count * 40, 60 + Nodes.Count * 30);
+        RefreshCollections();
+        StartingNode = node;
+        SelectedNode = node;
+        SelectedEdge = null;
+        ConnectionSource = node;
+        ConnectionResult = null;
+        SetWizardStep(2);
+        Status = $"Pinned {character.Name} as the chain start. Choose whether this build is a straight line or has branches.";
+    }
+
+    public bool ImportFromPath(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            return false;
+        }
+        try
+        {
+            string fullPath = Path.GetFullPath(path);
+            SparkForgeJsonDocument document = documents.Load(File.ReadAllBytes(fullPath));
+            SetGraph(service.Import(document, fullPath, catalogProvider()), "Imported " + Path.GetFileName(fullPath) + " read-only. Recognized transformations are editable; every unrelated or unknown entry remains preserved.");
+            SetWizardStep(Edges.Count == 0 ? (Nodes.Count == 0 ? 1 : 2) : 5);
+            return true;
+        }
+        catch (Exception ex) when (((ex is IOException || ex is UnauthorizedAccessException || ex is JsonDocumentFormatException) ? 1 : 0) != 0)
+        {
+            dialogs.ShowError("Import failed", ex.Message);
+            return false;
+        }
+    }
+
+    private void ChooseStartingCharacter()
+    {
+        CharacterRecord character = pickCharacter();
+        if ((object)character != null)
+        {
+            BeginWithCharacter(character);
+        }
+    }
+
+    private void ChooseNextCharacter()
+    {
+        if (ConnectionSource == null)
+        {
+            Status = "Choose the chain start or a branch source first.";
+            return;
+        }
+        CharacterRecord character = pickCharacter();
+        if ((object)character == null)
+        {
+            return;
+        }
+        bool isNew = graph.Nodes.All(item => !item.Id.Equals(character.Id, StringComparison.OrdinalIgnoreCase));
+        if (isNew)
+        {
+            CaptureUndoState("added next character");
+        }
+        TransformationGraphNode node = service.AddNode(graph, character, 60 + Nodes.Count * 40, 60 + Nodes.Count * 30);
+        RefreshCollections();
+        SelectedNode = node;
+        ConnectionResult = node;
+        Status = $"Ready to connect {ConnectionSource.Character.Name} to {node.Character.Name}. Review the pair, then create this route.";
+    }
+
+    private void ChooseChainShape(bool branching)
+    {
+        IsBranching = branching;
+        SetWizardStep(3);
+        Status = branching
+            ? "Branching enabled. Complete one route at a time; after each route you can continue forward or return to the pinned start for another branch."
+            : "Straight-line mode selected. After each route SparkForge will offer to continue from its result.";
+    }
+
+    private void FinishRoute()
+    {
+        if (SelectedEdge == null)
+        {
+            Status = "Create or select a route before continuing.";
+            return;
+        }
+        Validate();
+        if (SelectedEdge.SlotRecommendation?.RequestedIsOccupied == true)
+        {
+            Status = "This route conflicts with an indexed or in-progress route. Apply the suggested free slot or choose another panel/slot before continuing.";
+            return;
+        }
+        if (SelectedEdge.Slot is < 0 or > 3 && !SelectedEdge.ExperimentalSlotConfirmed)
+        {
+            Status = "This route has an invalid or unsupported slot. Choose Slot 0–3 before continuing.";
+            return;
+        }
+        SetWizardStep(5);
+        Status = $"Saved the in-memory route {SelectedRouteTitle}. Nothing was written to disk.";
+    }
+
+    private void SetWizardStep(int value)
+    {
+        wizardStep = Math.Clamp(value, 1, 5);
+        OnPropertyChanged("WizardStep");
+        OnPropertyChanged("IsWizardStep1");
+        OnPropertyChanged("IsWizardStep2");
+        OnPropertyChanged("IsWizardStep3");
+        OnPropertyChanged("IsWizardStep4");
+        OnPropertyChanged("IsWizardStep5");
+        OnPropertyChanged("WizardProgressLabel");
+        NotifyCommands();
+    }
+
+    private string WizardStepName()
+    {
+        return wizardStep switch
+        {
+            1 => "Start new or import",
+            2 => "Choose chain shape",
+            3 => "Connect characters",
+            4 => "Review route options",
+            _ => "Review chain and continue"
+        };
     }
 
     private void AddNode()
@@ -716,6 +1014,7 @@ public sealed class TransformationGraphWorkspaceViewModel : INotifyPropertyChang
             SelectedNode = transformationGraphNode2;
             RevertTargetNode = transformationGraphNode;
             SetConnectionPair(transformationGraphNode, transformationGraphNode2);
+            SetWizardStep(4);
             Status = $"Created {transformationGraphNode.Character.Name} → {transformationGraphNode2.Character.Name}. The route editor now belongs to this line only.";
             return;
         }
@@ -734,7 +1033,8 @@ public sealed class TransformationGraphWorkspaceViewModel : INotifyPropertyChang
         if (source != null && result != null)
         {
             SetConnectionPair(source, result);
-            SelectedNode = source;
+            SelectedNode = result;
+            RevertTargetNode = source;
             Status = $"Editing {source.Character.Name} → {result.Character.Name}. Every option on the right applies to this route only.";
         }
     }
@@ -791,6 +1091,7 @@ public sealed class TransformationGraphWorkspaceViewModel : INotifyPropertyChang
         ConnectionResult = null;
         SelectedNode = result;
         SelectedEdge = null;
+        SetWizardStep(3);
         Status = $"Ready for the next link from {result.Character.Name}. The pinned chain start remains {StartingNode?.Character.Name}.";
     }
 
@@ -804,6 +1105,7 @@ public sealed class TransformationGraphWorkspaceViewModel : INotifyPropertyChang
         ConnectionResult = null;
         SelectedNode = StartingNode;
         SelectedEdge = null;
+        SetWizardStep(3);
         Status = $"Ready to add another branch from the pinned start, {StartingNode.Character.Name}.";
     }
 
@@ -958,21 +1260,15 @@ public sealed class TransformationGraphWorkspaceViewModel : INotifyPropertyChang
         {
             return;
         }
-        try
-        {
-            SparkForgeJsonDocument document = documents.Load(File.ReadAllBytes(text));
-            SetGraph(service.Import(document, text, catalogProvider()), "Imported " + text + ". Recognized transformations are mapped; unmapped entries remain preserved.");
-        }
-        catch (Exception ex) when (((ex is IOException || ex is UnauthorizedAccessException || ex is JsonDocumentFormatException) ? 1 : 0) != 0)
-        {
-            dialogs.ShowError("Import failed", ex.Message);
-        }
+        ImportFromPath(text);
     }
 
     private void SetGraph(TransformationGraphDocument value, string message)
     {
         graph = value;
         OnPropertyChanged("Graph");
+        OnPropertyChanged("HasImportedSource");
+        OnPropertyChanged("ImportedSourceLabel");
         SelectedNode = null;
         SelectedEdge = null;
         ConnectionSource = null;
@@ -1018,14 +1314,66 @@ public sealed class TransformationGraphWorkspaceViewModel : INotifyPropertyChang
         {
             TransformationGraphNode transformationGraphNode = (ConnectionResult = Nodes.FirstOrDefault((TransformationGraphNode item) => item != ConnectionSource));
         }
+        RefreshDerivedState();
         VisualRevision = Guid.NewGuid();
         OnPropertyChanged("Graph");
         NotifyCommands();
     }
 
+    private void RefreshDerivedState()
+    {
+        string? selectedTerminalId = SelectedTerminalNode?.Id;
+        ChainRouteSummary[] summaries = Edges
+            .Where(item => !item.IsRemoved)
+            .Select(edge =>
+            {
+                TransformationGraphNode? source = FindNode(edge.SourceNodeId);
+                TransformationGraphNode? result = FindNode(edge.ResultNodeId);
+                bool localConflict = !edge.IsRevert
+                    && edge.Slot is >= 0 and <= 3
+                    && Edges.Any(other =>
+                        other.Id != edge.Id
+                        && !other.IsRemoved
+                        && !other.IsRevert
+                        && other.SourceNodeId.Equals(edge.SourceNodeId, StringComparison.OrdinalIgnoreCase)
+                        && other.Panel == edge.Panel
+                        && other.Slot == edge.Slot);
+                bool unsupported = edge.Slot is < 0 or > 3;
+                bool indexedConflict = edge.SlotRecommendation?.RequestedIsOccupied == true;
+                bool conflict = localConflict || unsupported || indexedConflict;
+                string conflictText = unsupported
+                    ? "Invalid or unsupported slot"
+                    : localConflict
+                        ? "Conflicts with another route in this chain"
+                        : indexedConflict
+                            ? "Conflicts with an indexed JSON route"
+                            : "No known conflict";
+                return new ChainRouteSummary(
+                    edge,
+                    source?.Character.Name ?? edge.SourceNodeId,
+                    result?.Character.Name ?? edge.ResultNodeId,
+                    conflict,
+                    conflictText);
+            })
+            .ToArray();
+        Replace(RouteSummaries, summaries);
+
+        HashSet<string> hasForwardResult = Edges
+            .Where(edge => !edge.IsRemoved && !edge.IsRevert)
+            .Select(edge => edge.SourceNodeId)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        Replace(TerminalNodes, Nodes.Where(node => !hasForwardResult.Contains(node.Id)));
+        SelectedTerminalNode = TerminalNodes.FirstOrDefault(node => node.Id.Equals(selectedTerminalId, StringComparison.OrdinalIgnoreCase))
+            ?? TerminalNodes.FirstOrDefault();
+
+        OnPropertyChanged("HasRoutes");
+        OnPropertyChanged("HasBlockingRouteConflict");
+        OnPropertyChanged("LiveConflictSummary");
+    }
+
     private void NotifyCommands()
     {
-        foreach (RelayCommand item in new ICommand[15] { ConnectCommand, PickSupportCharacterCommand, DeleteNodeCommand, DeleteEdgeCommand, DuplicateEdgeCommand, ReverseEdgeCommand, AddRevertToBaseCommand, EditSelectedNodeCommand, SetSelectedAsStartCommand, UseSelectedAsSourceCommand, UseSelectedAsResultCommand, ContinueFromResultCommand, StartBranchCommand, UndoCommand, RestoreBaselineCommand }.OfType<RelayCommand>())
+        foreach (RelayCommand item in new ICommand[18] { ConnectCommand, PickSupportCharacterCommand, DeleteNodeCommand, DeleteEdgeCommand, DuplicateEdgeCommand, ReverseEdgeCommand, AddRevertToBaseCommand, EditSelectedNodeCommand, SetSelectedAsStartCommand, UseSelectedAsSourceCommand, UseSelectedAsResultCommand, ContinueFromResultCommand, StartBranchCommand, UndoCommand, RestoreBaselineCommand, ChooseNextCharacterCommand, WizardBackCommand, FinishRouteCommand }.OfType<RelayCommand>())
         {
             item.NotifyCanExecuteChanged();
         }
