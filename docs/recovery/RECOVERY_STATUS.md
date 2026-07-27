@@ -22,7 +22,7 @@ This identifier records provenance; it does not mean the deleted Git working tre
 - The application XAML resources are semantically identical after XML normalization.
 - `App.xaml` and the application icon are byte-identical after resource extraction.
 - A self-contained `win-x64` publish produced the same 404-file payload count as rc.2. A hidden, isolated portable-mode launch remained running for the full eight-second smoke window.
-- The replacement regression harness now passes 23 of 23 recovery, sparse-composition, template, roster, slot-range, graph-conflict, and package-overwrite checks.
+- The replacement regression harness now passes 25 of 25 recovery, startup-binding, deterministic startup-smoke, sparse-composition, template, roster, slot-range, graph-conflict, and package-overwrite checks.
 - No live game files or installed mods were modified.
 
 The complete 404-file SHA-256 inventory of the immutable release is [`rc2-gold-sha256.txt`](rc2-gold-sha256.txt). The manifest SHA-256 is:
@@ -43,7 +43,7 @@ Key rc.2 hashes:
 - Original comments, local names optimized away by the compiler, source formatting, and project-file metadata cannot be reconstructed exactly from assemblies.
 - Compiler-generated regex and WPF partial artifacts required mechanical source normalization.
 - Recompiled assemblies are not byte-identical to rc.2. Their stable type surfaces and embedded behavior data match; runtime behavior remains the acceptance boundary.
-- The deleted unit/integration test source and development documentation were not present in the GitHub repository or release archive. A 23-check recovery harness now protects JSON, sparse composition, templates, roster classification, schema, graph import, slot range, draft conflicts, and package overwrite invariants, but the previously reported 215-test coverage must still be rebuilt before a new public release.
+- The deleted unit/integration test source and development documentation were not present in the GitHub repository or release archive. A 25-check recovery harness now protects JSON, startup bindings, deterministic startup initialization, sparse composition, templates, roster classification, schema, graph import, slot range, draft conflicts, and package overwrite invariants, but the previously reported 215-test coverage must still be rebuilt before a new public release.
 - Six recompiled BAML streams are not byte-identical because BAML is regenerated. Their decompiled XAML is semantically identical to rc.2.
 
 ## Acceptance rule
@@ -53,6 +53,6 @@ The published rc.2 folder remains read-only gold. A recovered or changed build i
 1. a clean Release build,
 2. tests,
 3. formatting verification,
-4. a self-contained `win-x64` publish smoke test,
+4. a self-contained `win-x64` publish that returns exit code 0 from `--portable --startup-smoke`,
 5. resource and release-manifest verification, and
 6. focused behavioral comparison against rc.2 for affected workflows.

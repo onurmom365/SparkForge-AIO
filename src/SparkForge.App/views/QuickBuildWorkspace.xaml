@@ -81,14 +81,14 @@
         <StackPanel MinWidth="260" Margin="3">
           <TextBlock FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding Name}" />
           <TextBlock FontFamily="Consolas" FontSize="11">
-            <Run Text="{Binding Part1CharacterId}" />
+            <Run Text="{Binding Part1CharacterId, Mode=OneWay}" />
             <Run Text="  +  " />
-            <Run Text="{Binding Part2CharacterId}" />
+            <Run Text="{Binding Part2CharacterId, Mode=OneWay}" />
           </TextBlock>
           <TextBlock FontSize="11" Foreground="{DynamicResource SparkMutedBrush}" TextWrapping="Wrap">
-            <Run Text="{Binding Type}" />
+            <Run Text="{Binding Type, Mode=OneWay}" />
             <Run Text=" · " />
-            <Run Text="{Binding Confidence}" />
+            <Run Text="{Binding Confidence, Mode=OneWay}" />
           </TextBlock>
           <TextBlock FontSize="11" Foreground="{DynamicResource SparkWarningBrush}" TextWrapping="Wrap" Text="{Binding Notes}" />
         </StackPanel>
@@ -1092,7 +1092,7 @@
                 <TextBlock FontSize="18" FontWeight="SemiBold" Text="Customize more?" />
                 <TextBlock Margin="0,3,0,9" Foreground="{DynamicResource SparkMutedBrush}" TextWrapping="Wrap">
                   <Run Text="Optional changes below will be added to this same JSON for " />
-                  <Run FontWeight="SemiBold" Text="{Binding FollowOnTargetName}" />
+                  <Run FontWeight="SemiBold" Text="{Binding FollowOnTargetName, Mode=OneWay}" />
                   <Run Text=". Blank fields stay omitted." />
                 </TextBlock>
                 <WrapPanel>

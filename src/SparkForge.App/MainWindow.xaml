@@ -556,9 +556,9 @@
                       <StackPanel Margin="6">
                         <TextBlock FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding Name}" />
                         <TextBlock FontFamily="Consolas">
-                          <Run Text="{Binding Part1CharacterId}" />
+                          <Run Text="{Binding Part1CharacterId, Mode=OneWay}" />
                           <Run Text="  +  " />
-                          <Run Text="{Binding Part2CharacterId}" />
+                          <Run Text="{Binding Part2CharacterId, Mode=OneWay}" />
                         </TextBlock>
                         <TextBlock Foreground="{DynamicResource SparkMutedBrush}" TextWrapping="Wrap" Text="{Binding Confidence}" />
                         <TextBlock Foreground="{DynamicResource SparkWarningBrush}" TextWrapping="Wrap" Text="{Binding Notes}" />

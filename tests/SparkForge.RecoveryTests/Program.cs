@@ -34,6 +34,8 @@ var tests = new (string Name, Func<Task> Run)[]
     ("Exact Unverum JSON replacement requires explicit approval", TestApprovedPackageJsonUpdate),
     ("Semantic JSON comparison ignores object instance identity", TestSemanticComparison),
     ("Tab headers use a theme-owned readable template", TestThemeOwnedTabHeaders),
+    ("Inline Run bindings to read-only values are explicitly one-way", TestInlineRunBindings),
+    ("Startup smoke mode exits through initialization completion", TestStartupSmokeMode),
     ("Quick Build keeps donor modifiers adjacent and route scrolling isolated", TestQuickBuildInteractionLayout)
 };
 
@@ -395,6 +397,40 @@ static Task TestThemeOwnedTabHeaders()
     Assert(app.Contains("Property=\"IsSelected\" Value=\"True\">", StringComparison.Ordinal)
            && app.Contains("Property=\"IsKeyboardFocusWithin\" Value=\"True\">", StringComparison.Ordinal),
         "The TabItem template does not cover selected and keyboard-focus states.");
+    return Task.CompletedTask;
+}
+
+static Task TestInlineRunBindings()
+{
+    foreach (var file in new[]
+             {
+                 ReadRepositoryFile("src", "SparkForge.App", "MainWindow.xaml"),
+                 ReadRepositoryFile("src", "SparkForge.App", "views", "QuickBuildWorkspace.xaml")
+             })
+    {
+        foreach (var line in file.Split('\n').Where(line => line.Contains("<Run", StringComparison.Ordinal)
+                                                            && line.Contains("{Binding", StringComparison.Ordinal)))
+        {
+            Assert(line.Contains("Mode=OneWay", StringComparison.Ordinal),
+                $"Inline read-only binding is missing Mode=OneWay: {line.Trim()}");
+        }
+    }
+    return Task.CompletedTask;
+}
+
+static Task TestStartupSmokeMode()
+{
+    var app = ReadRepositoryFile("src", "SparkForge.App", "SparkForge", "App", "App.cs");
+    var window = ReadRepositoryFile("src", "SparkForge.App", "SparkForge", "App", "MainWindow.cs");
+    Assert(app.Contains("--startup-smoke", StringComparison.Ordinal)
+           && app.Contains("mainWindow.StartupCompleted", StringComparison.Ordinal)
+           && app.Contains("Shutdown(0)", StringComparison.Ordinal),
+        "The app does not expose a deterministic successful startup-smoke exit.");
+    Assert(app.Contains("Shutdown(1)", StringComparison.Ordinal)
+           && app.Contains("Shutdown(2)", StringComparison.Ordinal),
+        "Startup-smoke failures do not return a non-zero exit code.");
+    Assert(window.Contains("StartupCompleted?.Invoke", StringComparison.Ordinal),
+        "The main window does not signal completion after initialization.");
     return Task.CompletedTask;
 }
 

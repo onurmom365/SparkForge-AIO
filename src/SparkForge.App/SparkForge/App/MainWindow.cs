@@ -14,6 +14,8 @@ public partial class MainWindow : Window, IComponentConnector
 {
     private readonly ConvergenceWorkspaceViewModel viewModel;
 
+    public event EventHandler? StartupCompleted;
+
     public MainWindow(ConvergenceWorkspaceViewModel viewModel)
     {
         this.viewModel = viewModel ?? throw new ArgumentNullException("viewModel");
@@ -65,6 +67,7 @@ public partial class MainWindow : Window, IComponentConnector
             base.WindowState = WindowState.Maximized;
         }
         await viewModel.InitializeAsync();
+        StartupCompleted?.Invoke(this, EventArgs.Empty);
     }
 
     private void WindowClosing(object? sender, CancelEventArgs e)
