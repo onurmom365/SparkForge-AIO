@@ -22,6 +22,8 @@ public sealed class CharacterPickerViewModel : INotifyPropertyChanged
 
     private readonly SparkForgeSettings settings;
 
+    private readonly Action<bool>? hiddenPreferenceChanged;
+
     private string searchText = string.Empty;
 
     private CharacterRecord? selectedCharacter;
@@ -40,15 +42,25 @@ public sealed class CharacterPickerViewModel : INotifyPropertyChanged
 
     private bool includeDlc = true;
 
-    private bool includeHidden = true;
+    private bool includeHidden;
 
     private bool includeChrono = true;
+
+    private string selectedSortField = "Name";
+
+    private bool sortDescending;
 
     public ObservableCollection<CharacterRecord> Results { get; } = new ObservableCollection<CharacterRecord>();
 
     public ObservableCollection<CharacterRecord> Recent { get; }
 
     public ICommand UseManualCommand { get; }
+
+    public ICommand ClearSearchCommand { get; }
+
+    public ICommand ToggleSortDirectionCommand { get; }
+
+    public IReadOnlyList<string> SortFields { get; } = new[] { "Name", "Character ID", "Roster type" };
 
     public string SearchText
     {
@@ -165,6 +177,36 @@ public sealed class CharacterPickerViewModel : INotifyPropertyChanged
         }
     }
 
+    public string SelectedSortField
+    {
+        get => selectedSortField;
+        set
+        {
+            if (SetField(ref selectedSortField, value ?? "Name"))
+            {
+                Filter();
+            }
+        }
+    }
+
+    public bool SortDescending
+    {
+        get => sortDescending;
+        private set
+        {
+            if (SetField(ref sortDescending, value))
+            {
+                OnPropertyChanged(nameof(SortDirectionLabel));
+                OnPropertyChanged(nameof(SortDirectionGlyph));
+                Filter();
+            }
+        }
+    }
+
+    public string SortDirectionLabel => SortDescending ? "Descending" : "Ascending";
+
+    public string SortDirectionGlyph => SortDescending ? "↓" : "↑";
+
     public bool IncludeDlc
     {
         get
@@ -190,6 +232,7 @@ public sealed class CharacterPickerViewModel : INotifyPropertyChanged
         {
             if (SetField(ref includeHidden, value, "IncludeHidden"))
             {
+                hiddenPreferenceChanged?.Invoke(value);
                 Filter();
             }
         }
@@ -212,18 +255,35 @@ public sealed class CharacterPickerViewModel : INotifyPropertyChanged
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
-    public CharacterPickerViewModel(ICharacterCatalogService catalogService, ICharacterPortraitService portraitService, CharacterCatalogSnapshot catalog, SparkForgeSettings settings, IReadOnlyList<CharacterRecord> recent, CharacterRecord? current = null)
+    public CharacterPickerViewModel(
+        ICharacterCatalogService catalogService,
+        ICharacterPortraitService portraitService,
+        CharacterCatalogSnapshot catalog,
+        SparkForgeSettings settings,
+        IReadOnlyList<CharacterRecord> recent,
+        CharacterRecord? current = null,
+        Action<bool>? hiddenPreferenceChanged = null)
     {
         CharacterPickerViewModel characterPickerViewModel = this;
         this.catalogService = catalogService ?? throw new ArgumentNullException("catalogService");
         this.portraitService = portraitService ?? throw new ArgumentNullException("portraitService");
         this.catalog = catalog ?? throw new ArgumentNullException("catalog");
         this.settings = settings ?? throw new ArgumentNullException("settings");
+        this.hiddenPreferenceChanged = hiddenPreferenceChanged;
+        includeHidden = settings.ShowHiddenCharacters;
         Recent = new ObservableCollection<CharacterRecord>(recent.DistinctBy<CharacterRecord, string>((CharacterRecord item) => item.Id, StringComparer.OrdinalIgnoreCase));
         UseManualCommand = new RelayCommand(delegate
         {
             characterPickerViewModel.UseManual();
         }, (object? _) => !string.IsNullOrWhiteSpace(characterPickerViewModel.ManualId));
+        ClearSearchCommand = new RelayCommand(delegate
+        {
+            SearchText = string.Empty;
+        });
+        ToggleSortDirectionCommand = new RelayCommand(delegate
+        {
+            SortDescending = !SortDescending;
+        });
         Filter();
         SelectedCharacter = Results.FirstOrDefault((CharacterRecord item) => (object)current != null && item.Id.Equals(current.Id, StringComparison.OrdinalIgnoreCase)) ?? Results.FirstOrDefault();
     }
@@ -237,7 +297,7 @@ public sealed class CharacterPickerViewModel : INotifyPropertyChanged
     {
         string selectedId = SelectedCharacter?.Id;
         Results.Clear();
-        foreach (CharacterRecord item in catalogService.Search(
+        IEnumerable<CharacterRecord> results = catalogService.Search(
                      catalog,
                      new CharacterSearchQuery(
                          SearchText,
@@ -246,7 +306,17 @@ public sealed class CharacterPickerViewModel : INotifyPropertyChanged
                          IncludeHidden: IncludeHidden,
                          IncludeChrono: IncludeChrono,
                          MaximumResults: 1000,
-                         IncludeDlc: IncludeDlc)))
+                         IncludeDlc: IncludeDlc));
+        results = (SelectedSortField, SortDescending) switch
+        {
+            ("Character ID", true) => results.OrderByDescending(item => item.Id, StringComparer.OrdinalIgnoreCase).ThenBy(item => item.Name, StringComparer.OrdinalIgnoreCase),
+            ("Character ID", false) => results.OrderBy(item => item.Id, StringComparer.OrdinalIgnoreCase).ThenBy(item => item.Name, StringComparer.OrdinalIgnoreCase),
+            ("Roster type", true) => results.OrderByDescending(item => item.RosterKind).ThenBy(item => item.Name, StringComparer.OrdinalIgnoreCase).ThenBy(item => item.Id, StringComparer.OrdinalIgnoreCase),
+            ("Roster type", false) => results.OrderBy(item => item.RosterKind).ThenBy(item => item.Name, StringComparer.OrdinalIgnoreCase).ThenBy(item => item.Id, StringComparer.OrdinalIgnoreCase),
+            (_, true) => results.OrderByDescending(item => item.Name, StringComparer.OrdinalIgnoreCase).ThenBy(item => item.Id, StringComparer.OrdinalIgnoreCase),
+            _ => results.OrderBy(item => item.Name, StringComparer.OrdinalIgnoreCase).ThenBy(item => item.Id, StringComparer.OrdinalIgnoreCase)
+        };
+        foreach (CharacterRecord item in results)
         {
             Results.Add(item);
         }

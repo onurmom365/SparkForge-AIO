@@ -24,6 +24,7 @@ public sealed class SlotRecommendationService : ISlotRecommendationService
         }
         TransformationReference[] array = (from item in index?.Transformations ?? Array.Empty<TransformationReference>()
                                            where item.TargetCharacterId.Equals(request.TargetCharacterId, StringComparison.OrdinalIgnoreCase)
+                                           where SameSupportContext(item.SupportCharacterId, request.SupportCharacterId)
                                            where item.Panel.HasValue && item.Slot.HasValue
                                            select item).ToArray();
         TransformationReference[] array2 = array.Where(delegate (TransformationReference item)
@@ -70,7 +71,10 @@ public sealed class SlotRecommendationService : ISlotRecommendationService
         bool flag4 = flag3;
         SlotCoordinate[] source = (from item in list
                                    where item.State == SlotOccupancyState.Free
-                                   orderby (item.Panel != request.RequestedPanel) ? 1 : 0, Math.Abs(item.Slot - request.RequestedSlot), item.Panel, item.Slot
+                                   orderby (item.Panel != request.RequestedPanel) ? 1 : 0,
+                                       ClockwiseDistance(request.RequestedSlot, item.Slot),
+                                       Math.Abs(item.Panel - request.RequestedPanel),
+                                       item.Panel
                                    select new SlotCoordinate(item.Panel, item.Slot)).ToArray();
         SlotCoordinate recommended = ((flag2 || flag4) ? source.FirstOrDefault() : new SlotCoordinate(request.RequestedPanel, request.RequestedSlot));
         string value = ((num == 0) ? string.Empty : $" {num} imported out-of-range observation(s) were preserved but excluded from occupancy.");
@@ -114,6 +118,23 @@ public sealed class SlotRecommendationService : ISlotRecommendationService
                 select index.Entries.FirstOrDefault((IndexedJsonEntry entry) => entry.Path.Equals(item.Path, StringComparison.OrdinalIgnoreCase) && entry.GroupName.Equals(item.GroupName, StringComparison.Ordinal) && entry.EntryName.Equals(item.EntryName, StringComparison.Ordinal))?.Value into value
                 where value != null
                 select Canonical(value).ToJsonString()).Distinct<string>(StringComparer.Ordinal).ToArray().Length == 1;
+    }
+
+    private static bool SameSupportContext(string? indexedSupport, string? requestedSupport)
+    {
+        if (string.IsNullOrWhiteSpace(requestedSupport))
+        {
+            return string.IsNullOrWhiteSpace(indexedSupport);
+        }
+        return requestedSupport.Equals(indexedSupport, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static int ClockwiseDistance(int requestedSlot, int candidateSlot)
+    {
+        int normalized = requestedSlot is >= MinimumSlot and <= MaximumSupportedSlot
+            ? requestedSlot
+            : MinimumSlot;
+        return (candidateSlot - normalized + MaximumSupportedSlot + 1) % (MaximumSupportedSlot + 1);
     }
 
     private static JsonNode Canonical(JsonNode node)

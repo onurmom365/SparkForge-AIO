@@ -51,6 +51,8 @@ public sealed class ConvergenceWorkspaceViewModel : INotifyPropertyChanged, IDis
 
     private readonly IProjectDiagnosticsService diagnosticsService;
 
+    private readonly IConflictRepairService conflictRepairService;
+
     private readonly IDependencyDiscoveryService dependencyService;
 
     private readonly IDpEditorService dpService;
@@ -101,7 +103,9 @@ public sealed class ConvergenceWorkspaceViewModel : INotifyPropertyChanged, IDis
 
     private string characterSearchText = string.Empty;
 
-    private string selectedCharacterSort = "Name A–Z";
+    private string selectedCharacterSortField = "Name";
+
+    private bool characterSortDescending;
 
     private CharacterRecord? selectedCharacter;
 
@@ -183,6 +187,24 @@ public sealed class ConvergenceWorkspaceViewModel : INotifyPropertyChanged, IDis
 
     private DuplicateRecord? selectedDuplicate;
 
+    private TransformationReference? selectedTransformationReference;
+
+    private ConflictRecord? selectedConflict;
+
+    private CharacterConflictGroupViewModel? selectedConflictGroup;
+
+    private ConflictFileChoice? selectedConflictFile;
+
+    private ConflictRepairPreview? conflictRepairPreview;
+
+    private bool confirmConflictRepair;
+
+    private string conflictRepairStatus = "Select one conflict and one file to review a safe, one-entry repair. No bulk changes are performed.";
+
+    private string? lastConflictBackupPath;
+
+    private string? lastConflictRepairDestination;
+
     private DocumentMutationPreview? maintenancePreview;
 
     private string templateName = "My Template";
@@ -263,12 +285,11 @@ public sealed class ConvergenceWorkspaceViewModel : INotifyPropertyChanged, IDis
 
     public IReadOnlyList<string> ThemeChoices { get; } = AppThemeService.Choices;
 
-    public IReadOnlyList<string> CharacterSortChoices { get; } = new[]
+    public IReadOnlyList<string> CharacterSortFields { get; } = new[]
     {
-        "Name A–Z",
-        "Name Z–A",
+        "Name",
         "Character ID",
-        "Roster: Vanilla, DLC, Mod"
+        "Roster type"
     };
 
     public ObservableCollection<CharacterRecord> Characters { get; } = new ObservableCollection<CharacterRecord>();
@@ -283,9 +304,33 @@ public sealed class ConvergenceWorkspaceViewModel : INotifyPropertyChanged, IDis
 
     public ObservableCollection<ConflictRecord> Conflicts { get; } = new ObservableCollection<ConflictRecord>();
 
+    public ObservableCollection<CharacterConflictGroupViewModel> ConflictGroups { get; } = new();
+
+    public ObservableCollection<ConflictFileChoice> ConflictFiles { get; } = new ObservableCollection<ConflictFileChoice>();
+
     public ObservableCollection<DuplicateRecord> Duplicates { get; } = new ObservableCollection<DuplicateRecord>();
 
+    public string DiagnosticSummary
+    {
+        get
+        {
+            int confirmedConflicts = Conflicts.Count(item => item.Severity == FindingSeverity.Error);
+            int potentialConflicts = Conflicts.Count - confirmedConflicts;
+            int sameFileDuplicates = Duplicates.Count(item => item.IsExactSameFileDuplicate);
+            int crossFileDuplicates = Duplicates.Count - sameFileDuplicates;
+            return $"{confirmedConflicts} same-file conflict coordinate(s), {potentialConflicts} potential cross-file coordinate(s), " +
+                   $"{sameFileDuplicates} same-file duplicate group(s), and {crossFileDuplicates} potential cross-file duplicate group(s). " +
+                   $"{ConflictGroups.Count} character ID(s) need conflict review. Exact Direct/Unverum mirrors are collapsed.";
+        }
+    }
+
     public ObservableCollection<TransformationReference> TransformMap { get; } = new ObservableCollection<TransformationReference>();
+
+    public string TransformMapSummary => SelectedCharacter == null
+        ? "Choose a character on the Characters tab to map its indexed transformation and fusion routes."
+        : TransformMap.Count == 0
+            ? $"No indexed transformation or fusion routes were found for {SelectedCharacter.Name} ({SelectedCharacter.Id})."
+            : $"{TransformMap.Count} route{(TransformMap.Count == 1 ? string.Empty : "s")} reference {SelectedCharacter.Name} ({SelectedCharacter.Id}). Select a route to see its source file, direction, coordinate, cost, and donor details.";
 
     public ObservableCollection<ReadinessFinding> Readiness { get; } = new ObservableCollection<ReadinessFinding>();
 
@@ -344,18 +389,57 @@ public sealed class ConvergenceWorkspaceViewModel : INotifyPropertyChanged, IDis
         }
     }
 
-    public string SelectedCharacterSort
+    public string SelectedCharacterSortField
     {
-        get
-        {
-            return selectedCharacterSort;
-        }
+        get => selectedCharacterSortField;
         set
         {
-            if (SetField(ref selectedCharacterSort, value, "SelectedCharacterSort"))
+            if (SetField(ref selectedCharacterSortField, value ?? "Name", nameof(SelectedCharacterSortField)))
             {
                 FilterCharacters();
             }
+        }
+    }
+
+    public bool CharacterSortDescending
+    {
+        get => characterSortDescending;
+        private set
+        {
+            if (SetField(ref characterSortDescending, value, nameof(CharacterSortDescending)))
+            {
+                OnPropertyChanged(nameof(CharacterSortDirectionLabel));
+                OnPropertyChanged(nameof(CharacterSortDirectionGlyph));
+                FilterCharacters();
+            }
+        }
+    }
+
+    public string CharacterSortDirectionLabel => CharacterSortDescending ? "Descending" : "Ascending";
+
+    public string CharacterSortDirectionGlyph => CharacterSortDescending ? "↓" : "↑";
+
+    public bool ShowHiddenCharacters
+    {
+        get
+        {
+            return Project.Settings.ShowHiddenCharacters;
+        }
+        set
+        {
+            if (Project.Settings.ShowHiddenCharacters == value)
+            {
+                return;
+            }
+            UpdateSettings(Project.Settings with
+            {
+                ShowHiddenCharacters = value
+            });
+            OnPropertyChanged("ShowHiddenCharacters");
+            FilterCharacters();
+            StatusMessage = value
+                ? "Showing entries from the configured CSS hidden catalog."
+                : "CSS hidden characters are filtered out. Normal CSS mod characters remain visible.";
         }
     }
 
@@ -462,13 +546,30 @@ public sealed class ConvergenceWorkspaceViewModel : INotifyPropertyChanged, IDis
             if (SetField(ref selectedAssociatedReference, value, "SelectedAssociatedReference"))
             {
                 ((RelayCommand)OpenAssociatedInChainCommand).NotifyCanExecuteChanged();
+                OnPropertyChanged("AssociatedOpenActionLabel");
             }
         }
     }
 
     public string AssociatedReferenceSummary => AssociatedReferences.Count == 0
         ? "No indexed JSON references were found for this character."
-        : $"{AssociatedReferences.Count} indexed instance(s) across {AssociatedReferences.Select(item => item.Path).Distinct(StringComparer.OrdinalIgnoreCase).Count()} file(s). Select a transformation entry to open a read-only working copy in the Chain Wizard.";
+        : $"{AssociatedReferences.Count} indexed instance(s) across {AssociatedReferences.Select(item => item.Path).Distinct(StringComparer.OrdinalIgnoreCase).Count()} file(s). Select a connection entry to open its complete JSON as a read-only working copy.";
+
+    public string AssociatedOpenActionLabel
+    {
+        get
+        {
+            if (index != null
+                && SelectedAssociatedReference != null
+                && index.Transformations.Any(item =>
+                    item.Path.Equals(SelectedAssociatedReference.Path, StringComparison.OrdinalIgnoreCase)
+                    && !string.IsNullOrWhiteSpace(item.SupportCharacterId)))
+            {
+                return "Open selected fusion connection";
+            }
+            return "Open selected transformation connection";
+        }
+    }
 
     public string PortraitPath
     {
@@ -1155,6 +1256,12 @@ public sealed class ConvergenceWorkspaceViewModel : INotifyPropertyChanged, IDis
         }
     }
 
+    public TransformationReference? SelectedTransformationReference
+    {
+        get => selectedTransformationReference;
+        set => SetField(ref selectedTransformationReference, value, nameof(SelectedTransformationReference));
+    }
+
     public string RetargetOldId
     {
         get
@@ -1831,7 +1938,17 @@ public sealed class ConvergenceWorkspaceViewModel : INotifyPropertyChanged, IDis
 
     public ICommand NavigateCommand { get; }
 
+    public ICommand EditLoadedJsonCommand { get; }
+
     public ICommand ToggleModeCommand { get; }
+
+    public ICommand ToggleCharacterSortDirectionCommand { get; }
+
+    public ICommand ClearCharacterSearchCommand { get; }
+
+    public ICommand ClearResourceSearchCommand { get; }
+
+    public ICommand ClearDonorSearchCommand { get; }
 
     public ICommand RefreshCatalogCommand { get; }
 
@@ -1864,6 +1981,12 @@ public sealed class ConvergenceWorkspaceViewModel : INotifyPropertyChanged, IDis
     public ICommand RefreshReadinessCommand { get; }
 
     public ICommand ExportDiagnosticsCommand { get; }
+
+    public ICommand PreviewConflictRepairCommand { get; }
+
+    public ICommand ApplyConflictRepairCommand { get; }
+
+    public ICommand RestoreConflictBackupCommand { get; }
 
     public ICommand PreviewDpCommand { get; }
 
@@ -1929,7 +2052,7 @@ public sealed class ConvergenceWorkspaceViewModel : INotifyPropertyChanged, IDis
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
-    public ConvergenceWorkspaceViewModel(ProjectWorkspaceViewModel project, ICharacterCatalogService catalogService, ICharacterPortraitService portraitService, IDonorLibraryService donorService, ISchemaActionBuilderService builderService, IJsonReferenceIndexService indexService, IProjectDiagnosticsService diagnosticsService, IDependencyDiscoveryService dependencyService, IDpEditorService dpService, IIconManagerService iconService, IUploadPreparationService uploadService, IMirrorSyncService mirrorService, IBuiltInTemplateCatalog templateCatalog, ITemplateLibraryService templateLibrary, IProjectSnapshotService snapshotService, IDocumentMaintenanceService maintenanceService, IJsonDocumentService documents, IAtomicJsonFileWriter atomicWriter, string snapshotRoot, ProjectDocumentInspector inspector, IAppLogService logs, QuickBuildViewModel? quickBuild = null, IProjectDialogService? projectDialogs = null)
+    public ConvergenceWorkspaceViewModel(ProjectWorkspaceViewModel project, ICharacterCatalogService catalogService, ICharacterPortraitService portraitService, IDonorLibraryService donorService, ISchemaActionBuilderService builderService, IJsonReferenceIndexService indexService, IProjectDiagnosticsService diagnosticsService, IConflictRepairService conflictRepairService, IDependencyDiscoveryService dependencyService, IDpEditorService dpService, IIconManagerService iconService, IUploadPreparationService uploadService, IMirrorSyncService mirrorService, IBuiltInTemplateCatalog templateCatalog, ITemplateLibraryService templateLibrary, IProjectSnapshotService snapshotService, IDocumentMaintenanceService maintenanceService, IJsonDocumentService documents, IAtomicJsonFileWriter atomicWriter, string snapshotRoot, ProjectDocumentInspector inspector, IAppLogService logs, QuickBuildViewModel? quickBuild = null, IProjectDialogService? projectDialogs = null)
     {
         Project = project ?? throw new ArgumentNullException("project");
         this.catalogService = catalogService ?? throw new ArgumentNullException("catalogService");
@@ -1938,6 +2061,7 @@ public sealed class ConvergenceWorkspaceViewModel : INotifyPropertyChanged, IDis
         this.builderService = builderService ?? throw new ArgumentNullException("builderService");
         this.indexService = indexService ?? throw new ArgumentNullException("indexService");
         this.diagnosticsService = diagnosticsService ?? throw new ArgumentNullException("diagnosticsService");
+        this.conflictRepairService = conflictRepairService ?? throw new ArgumentNullException("conflictRepairService");
         this.dependencyService = dependencyService ?? throw new ArgumentNullException("dependencyService");
         this.dpService = dpService ?? throw new ArgumentNullException("dpService");
         this.iconService = iconService ?? throw new ArgumentNullException("iconService");
@@ -1962,9 +2086,33 @@ public sealed class ConvergenceWorkspaceViewModel : INotifyPropertyChanged, IDis
         {
             SelectedDestinationIndex = Convert.ToInt32(parameter, CultureInfo.InvariantCulture);
         });
+        EditLoadedJsonCommand = new RelayCommand(
+            delegate { EditLoadedJson(); },
+            delegate
+            {
+                return QuickBuild != null
+                    && Project.HasProject
+                    && Project.Project?.HasUnappliedEditorChanges != true;
+            });
         ToggleModeCommand = new RelayCommand(delegate
         {
             ToggleMode();
+        });
+        ToggleCharacterSortDirectionCommand = new RelayCommand(delegate
+        {
+            CharacterSortDescending = !CharacterSortDescending;
+        });
+        ClearCharacterSearchCommand = new RelayCommand(delegate
+        {
+            CharacterSearchText = string.Empty;
+        });
+        ClearResourceSearchCommand = new RelayCommand(delegate
+        {
+            ResourceSearchText = string.Empty;
+        });
+        ClearDonorSearchCommand = new RelayCommand(delegate
+        {
+            DonorSearchText = string.Empty;
         });
         RefreshCatalogCommand = new AsyncRelayCommand((object? _) => RunGuardedAsync(RefreshCatalogAsync, "Catalog refresh"));
         RefreshIndexCommand = new AsyncRelayCommand((object? _) => RunGuardedAsync(RefreshIndexAsync, "JSON index refresh"));
@@ -2015,6 +2163,20 @@ public sealed class ConvergenceWorkspaceViewModel : INotifyPropertyChanged, IDis
             RefreshReadiness();
         });
         ExportDiagnosticsCommand = new AsyncRelayCommand((object? _) => RunGuardedAsync(ExportDiagnosticsAsync, "Diagnostic report export"), (object? _) => (object)index != null);
+        PreviewConflictRepairCommand = new RelayCommand(
+            delegate
+            {
+                PreviewConflictRepair();
+            },
+            (object? _) => index != null && SelectedConflict != null && SelectedConflictFile != null);
+        ApplyConflictRepairCommand = new AsyncRelayCommand(
+            (object? _) => RunGuardedAsync(ApplyConflictRepairAsync, "One-file conflict repair"),
+            (object? _) => conflictRepairPreview != null && ConfirmConflictRepair);
+        RestoreConflictBackupCommand = new AsyncRelayCommand(
+            (object? _) => RunGuardedAsync(RestoreConflictBackupAsync, "Conflict backup restore"),
+            (object? _) => !string.IsNullOrWhiteSpace(lastConflictBackupPath)
+                && !string.IsNullOrWhiteSpace(lastConflictRepairDestination)
+                && File.Exists(lastConflictBackupPath));
         PreviewDpCommand = new AsyncRelayCommand((object? _) => RunGuardedAsync(PreviewDpAsync, "DP preview"));
         ApplyDpCommand = new AsyncRelayCommand((object? _) => RunGuardedAsync(ApplyDpAsync, "DP write"), (object? _) => (object)dpPreview != null);
         ScanIconsCommand = new AsyncRelayCommand((object? _) => RunGuardedAsync(ScanIconsAsync, "Icon scan"));
@@ -2178,6 +2340,7 @@ public sealed class ConvergenceWorkspaceViewModel : INotifyPropertyChanged, IDis
         {
             catalog = await catalogService.LoadAsync(Project.Settings, progress, scan.Token).ConfigureAwait(continueOnCapturedContext: true);
             FilterCharacters();
+            await RebuildConflictGroupsAsync().ConfigureAwait(continueOnCapturedContext: true);
             OnPropertyChanged("PrimaryCharacterName");
             OnPropertyChanged("SecondaryCharacterName");
             OnPropertyChanged("ResultingCharacterName");
@@ -2197,12 +2360,14 @@ public sealed class ConvergenceWorkspaceViewModel : INotifyPropertyChanged, IDis
         }
         string selectedId = SelectedCharacter?.Id;
         Characters.Clear();
-        IEnumerable<CharacterRecord> results = catalogService.Search(catalog, new CharacterSearchQuery(CharacterSearchText, null, IncludeVanilla: true, IncludeModded: true, IncludeHidden: true, IncludeChrono: true, MaximumResults: 5000));
-        results = SelectedCharacterSort switch
+        IEnumerable<CharacterRecord> results = catalogService.Search(catalog, new CharacterSearchQuery(CharacterSearchText, null, IncludeVanilla: true, IncludeModded: true, IncludeHidden: ShowHiddenCharacters, IncludeChrono: true, MaximumResults: 5000));
+        results = (SelectedCharacterSortField, CharacterSortDescending) switch
         {
-            "Name Z–A" => results.OrderByDescending(item => item.Name, StringComparer.OrdinalIgnoreCase).ThenBy(item => item.Id, StringComparer.OrdinalIgnoreCase),
-            "Character ID" => results.OrderBy(item => item.Id, StringComparer.OrdinalIgnoreCase).ThenBy(item => item.Name, StringComparer.OrdinalIgnoreCase),
-            "Roster: Vanilla, DLC, Mod" => results.OrderBy(item => item.RosterKind).ThenBy(item => item.Name, StringComparer.OrdinalIgnoreCase).ThenBy(item => item.Id, StringComparer.OrdinalIgnoreCase),
+            ("Character ID", true) => results.OrderByDescending(item => item.Id, StringComparer.OrdinalIgnoreCase).ThenBy(item => item.Name, StringComparer.OrdinalIgnoreCase),
+            ("Character ID", false) => results.OrderBy(item => item.Id, StringComparer.OrdinalIgnoreCase).ThenBy(item => item.Name, StringComparer.OrdinalIgnoreCase),
+            ("Roster type", true) => results.OrderByDescending(item => item.RosterKind).ThenBy(item => item.Name, StringComparer.OrdinalIgnoreCase).ThenBy(item => item.Id, StringComparer.OrdinalIgnoreCase),
+            ("Roster type", false) => results.OrderBy(item => item.RosterKind).ThenBy(item => item.Name, StringComparer.OrdinalIgnoreCase).ThenBy(item => item.Id, StringComparer.OrdinalIgnoreCase),
+            (_, true) => results.OrderByDescending(item => item.Name, StringComparer.OrdinalIgnoreCase).ThenBy(item => item.Id, StringComparer.OrdinalIgnoreCase),
             _ => results.OrderBy(item => item.Name, StringComparer.OrdinalIgnoreCase).ThenBy(item => item.Id, StringComparer.OrdinalIgnoreCase)
         };
         foreach (CharacterRecord item in results)
@@ -2414,8 +2579,14 @@ public sealed class ConvergenceWorkspaceViewModel : INotifyPropertyChanged, IDis
         {
             index = await indexService.ScanAsync(roots, progress, scan.Token).ConfigureAwait(continueOnCapturedContext: true);
             QuickBuild?.SetReferenceIndex(index);
+            ConflictRecord? previousConflict = SelectedConflict;
             Conflicts.ReplaceWith(diagnosticsService.FindConflicts(index));
+            await RebuildConflictGroupsAsync(
+                previousConflict == null ? null : ConflictCharacterId(previousConflict),
+                previousConflict).ConfigureAwait(continueOnCapturedContext: true);
             Duplicates.ReplaceWith(diagnosticsService.FindDuplicates(index));
+            SelectedDuplicate = Duplicates.FirstOrDefault();
+            OnPropertyChanged("DiagnosticSummary");
             RefreshCharacterReferences();
             RefreshReadiness();
             StatusMessage = $"Indexed {index.FilesParsed} of {index.FilesDiscovered} files; {index.Warnings.Count} isolated warning(s).";
@@ -2443,9 +2614,11 @@ public sealed class ConvergenceWorkspaceViewModel : INotifyPropertyChanged, IDis
             AssociatedReferences.ReplaceWith(indexService.FindReferences(index, SelectedCharacter.Id));
             TransformMap.ReplaceWith(diagnosticsService.BuildTransformMap(index, SelectedCharacter.Id));
         }
+        SelectedTransformationReference = TransformMap.FirstOrDefault();
         SelectedAssociatedReference = AssociatedReferences.FirstOrDefault(item => item.ActionName?.Equals("SetTransformation", StringComparison.Ordinal) == true)
             ?? AssociatedReferences.FirstOrDefault();
         OnPropertyChanged("AssociatedReferenceSummary");
+        OnPropertyChanged(nameof(TransformMapSummary));
         ((RelayCommand)OpenAssociatedInChainCommand).NotifyCanExecuteChanged();
     }
 
@@ -2463,8 +2636,269 @@ public sealed class ConvergenceWorkspaceViewModel : INotifyPropertyChanged, IDis
         if (QuickBuild.ImportChainJson(SelectedAssociatedReference.Path, SelectedCharacter))
         {
             SelectedDestinationIndex = 2;
-            StatusMessage = $"Loaded {SelectedAssociatedReference.FileName} into the Chain Wizard as an in-memory working copy. No disk file was changed.";
+            StatusMessage = $"Loaded {SelectedAssociatedReference.FileName} into the {(QuickBuild.Graph.IsFusionStyle ? "Fusion Connection Wizard" : "Transformation Chain Wizard")} as an in-memory working copy. No disk file was changed.";
         }
+    }
+
+    private void EditLoadedJson()
+    {
+        if (QuickBuild == null || Project.Project == null)
+        {
+            StatusMessage = "Open a JSON before continuing in a guided editor.";
+            return;
+        }
+        if (Project.Project.HasUnappliedEditorChanges)
+        {
+            StatusMessage = "Apply or revert the pending document-editor text before opening its guided working copy.";
+            return;
+        }
+        QuickBuild.ImportExistingJson(
+            Project.Project.Document,
+            Project.Project.CurrentSaveDestination);
+        SelectedDestinationIndex = 2;
+        StatusMessage = QuickBuild.Status;
+    }
+
+    public ConflictRecord? SelectedConflict
+    {
+        get
+        {
+            return selectedConflict;
+        }
+        set
+        {
+            if (SetField(ref selectedConflict, value, "SelectedConflict"))
+            {
+                RebuildConflictFiles();
+                ((RelayCommand)PreviewConflictRepairCommand).NotifyCanExecuteChanged();
+            }
+        }
+    }
+
+    public CharacterConflictGroupViewModel? SelectedConflictGroup
+    {
+        get => selectedConflictGroup;
+        set
+        {
+            if (SetField(ref selectedConflictGroup, value, nameof(SelectedConflictGroup)))
+            {
+                SelectedConflict = value?.Conflicts.FirstOrDefault();
+            }
+        }
+    }
+
+    private async Task RebuildConflictGroupsAsync(
+        string? preferredCharacterId = null,
+        ConflictRecord? preferredConflict = null)
+    {
+        string? selectedId = preferredCharacterId ?? SelectedConflictGroup?.CharacterId;
+        ConflictGroups.Clear();
+        foreach (IGrouping<string, ConflictRecord> group in Conflicts
+                     .GroupBy(ConflictCharacterId, StringComparer.OrdinalIgnoreCase)
+                     .OrderBy(item => CharacterName(item.Key), StringComparer.OrdinalIgnoreCase)
+                     .ThenBy(item => item.Key, StringComparer.OrdinalIgnoreCase))
+        {
+            CharacterRecord? character = catalog?.Characters.FirstOrDefault(
+                item => item.Id.Equals(group.Key, StringComparison.OrdinalIgnoreCase));
+            string portraitPath = string.Empty;
+            if (character != null)
+            {
+                PortraitResolution resolution = await portraitService
+                    .ResolveAsync(character, Project.Settings)
+                    .ConfigureAwait(continueOnCapturedContext: true);
+                portraitPath = resolution.Selected?.Path ?? string.Empty;
+            }
+            ConflictGroups.Add(new CharacterConflictGroupViewModel(
+                group.Key,
+                character?.Name ?? "Unresolved character",
+                portraitPath,
+                group
+                    .OrderByDescending(item => item.Severity)
+                    .ThenBy(item => item.Message, StringComparer.OrdinalIgnoreCase)
+                    .ToArray()));
+        }
+        SelectedConflictGroup = ConflictGroups.FirstOrDefault(
+                                    item => item.CharacterId.Equals(selectedId, StringComparison.OrdinalIgnoreCase))
+                                ?? ConflictGroups.FirstOrDefault();
+        if (preferredConflict != null && SelectedConflictGroup != null)
+        {
+            SelectedConflict = SelectedConflictGroup.Conflicts.FirstOrDefault(item =>
+                                   item.Code == preferredConflict.Code
+                                   && item.Path.Equals(preferredConflict.Path, StringComparison.OrdinalIgnoreCase)
+                                   && item.GroupName.Equals(preferredConflict.GroupName, StringComparison.Ordinal)
+                                   && item.EntryName.Equals(preferredConflict.EntryName, StringComparison.Ordinal))
+                               ?? SelectedConflictGroup.Conflicts.FirstOrDefault();
+        }
+        OnPropertyChanged(nameof(DiagnosticSummary));
+    }
+
+    private static string ConflictCharacterId(ConflictRecord conflict)
+    {
+        return conflict.Routes?.FirstOrDefault()?.TargetCharacterId ?? "UNRESOLVED";
+    }
+
+    private string CharacterName(string characterId)
+    {
+        return catalog?.Characters.FirstOrDefault(
+                   item => item.Id.Equals(characterId, StringComparison.OrdinalIgnoreCase))?.Name
+               ?? characterId;
+    }
+
+    public ConflictFileChoice? SelectedConflictFile
+    {
+        get
+        {
+            return selectedConflictFile;
+        }
+        set
+        {
+            if (SetField(ref selectedConflictFile, value, "SelectedConflictFile"))
+            {
+                conflictRepairPreview = null;
+                ConfirmConflictRepair = false;
+                OnPropertyChanged("ConflictRepairPreviewText");
+                ConflictRepairStatus = value == null
+                    ? "Choose one file from the selected conflict."
+                    : "Ready to preview one entry in " + value.FileName + ". No file has been changed.";
+                ((RelayCommand)PreviewConflictRepairCommand).NotifyCanExecuteChanged();
+                ((AsyncRelayCommand)ApplyConflictRepairCommand).NotifyCanExecuteChanged();
+            }
+        }
+    }
+
+    public bool ConfirmConflictRepair
+    {
+        get
+        {
+            return confirmConflictRepair;
+        }
+        set
+        {
+            if (SetField(ref confirmConflictRepair, value, "ConfirmConflictRepair"))
+            {
+                ((AsyncRelayCommand)ApplyConflictRepairCommand).NotifyCanExecuteChanged();
+            }
+        }
+    }
+
+    public string ConflictRepairPreviewText => conflictRepairPreview?.Summary
+        ?? "Preview has not been generated. Disk remains unchanged.";
+
+    public string ConflictRepairStatus
+    {
+        get
+        {
+            return conflictRepairStatus;
+        }
+        private set
+        {
+            SetField(ref conflictRepairStatus, value, "ConflictRepairStatus");
+        }
+    }
+
+    public string LastConflictBackupLabel => string.IsNullOrWhiteSpace(lastConflictBackupPath)
+        ? "No conflict-repair backup has been created this session."
+        : "Restorable safety backup: " + lastConflictBackupPath;
+
+    private void RebuildConflictFiles()
+    {
+        string? previousPath = SelectedConflictFile?.Path;
+        ConflictFiles.Clear();
+        if (SelectedConflict?.Routes != null)
+        {
+            foreach (IGrouping<string, TransformationReference> file in SelectedConflict.Routes
+                         .GroupBy(item => item.Path, StringComparer.OrdinalIgnoreCase)
+                         .OrderBy(item => Path.GetFileName(item.Key), StringComparer.OrdinalIgnoreCase)
+                         .ThenBy(item => item.Key, StringComparer.OrdinalIgnoreCase))
+            {
+                TransformationReference first = file.First();
+                ConflictFiles.Add(new ConflictFileChoice(file.Key, first.SourceBucket, file.Count()));
+            }
+        }
+        SelectedConflictFile = ConflictFiles.FirstOrDefault(item =>
+                                   item.Path.Equals(previousPath, StringComparison.OrdinalIgnoreCase))
+                               ?? ConflictFiles.FirstOrDefault(item =>
+                                   item.Path.Equals(SelectedConflict?.Path, StringComparison.OrdinalIgnoreCase))
+                               ?? ConflictFiles.FirstOrDefault();
+    }
+
+    private void PreviewConflictRepair()
+    {
+        if (index == null || SelectedConflict == null || SelectedConflictFile == null)
+        {
+            ConflictRepairStatus = "Select a conflict and one file first.";
+            return;
+        }
+        conflictRepairPreview = conflictRepairService.Preview(
+            index,
+            SelectedConflict,
+            SelectedConflictFile.Path);
+        ConfirmConflictRepair = false;
+        OnPropertyChanged("ConflictRepairPreviewText");
+        ConflictRepairStatus = "Preview ready. Review the exact entry and coordinate change, then approve or leave the file untouched.";
+        ((AsyncRelayCommand)ApplyConflictRepairCommand).NotifyCanExecuteChanged();
+    }
+
+    private async Task ApplyConflictRepairAsync()
+    {
+        ConflictRepairPreview repair = conflictRepairPreview
+            ?? throw new InvalidOperationException("Preview one repair before applying it.");
+        if (!ConfirmConflictRepair)
+        {
+            throw new InvalidOperationException("Approve the reviewed one-file repair before writing.");
+        }
+        if (IsInside(Project.Settings.GameRoot, repair.SourcePath)
+            && !dialogs.ConfirmLiveGameWrite(repair.SourcePath))
+        {
+            ConflictRepairStatus = "Live-file repair cancelled. No file was changed.";
+            return;
+        }
+        AtomicJsonWriteResult result = await conflictRepairService
+            .ApplyAsync(repair, approved: true)
+            .ConfigureAwait(continueOnCapturedContext: true);
+        if (!result.Success)
+        {
+            throw new IOException("Conflict repair failed (" + result.ErrorCode + "): " + result.ErrorMessage);
+        }
+        lastConflictBackupPath = result.BackupPath;
+        lastConflictRepairDestination = result.DestinationPath;
+        conflictRepairPreview = null;
+        ConfirmConflictRepair = false;
+        OnPropertyChanged("ConflictRepairPreviewText");
+        OnPropertyChanged("LastConflictBackupLabel");
+        ((AsyncRelayCommand)RestoreConflictBackupCommand).NotifyCanExecuteChanged();
+        ConflictRepairStatus = "One file was written and verified. Original safety backup: " + result.BackupPath;
+        await RefreshIndexAsync().ConfigureAwait(continueOnCapturedContext: true);
+    }
+
+    private async Task RestoreConflictBackupAsync()
+    {
+        string backupPath = Required(lastConflictBackupPath, "Conflict repair backup");
+        string destination = Required(lastConflictRepairDestination, "Conflict repair destination");
+        if (!dialogs.ConfirmRestoreOverCurrent(backupPath, destination))
+        {
+            ConflictRepairStatus = "Restore cancelled. No file was changed.";
+            return;
+        }
+        if (IsInside(Project.Settings.GameRoot, destination)
+            && !dialogs.ConfirmLiveGameWrite(destination))
+        {
+            ConflictRepairStatus = "Live-file restore cancelled. No file was changed.";
+            return;
+        }
+        AtomicJsonWriteResult result = await conflictRepairService
+            .RestoreAsync(backupPath, destination, approved: true)
+            .ConfigureAwait(continueOnCapturedContext: true);
+        if (!result.Success)
+        {
+            throw new IOException("Conflict backup restore failed (" + result.ErrorCode + "): " + result.ErrorMessage);
+        }
+        lastConflictBackupPath = result.BackupPath;
+        lastConflictRepairDestination = result.DestinationPath;
+        OnPropertyChanged("LastConflictBackupLabel");
+        ((AsyncRelayCommand)RestoreConflictBackupCommand).NotifyCanExecuteChanged();
+        ConflictRepairStatus = "The prior file was restored and verified. The replaced repaired version was also backed up: " + result.BackupPath;
+        await RefreshIndexAsync().ConfigureAwait(continueOnCapturedContext: true);
     }
 
     private async Task ExportDiagnosticsAsync()
@@ -2552,13 +2986,19 @@ public sealed class ConvergenceWorkspaceViewModel : INotifyPropertyChanged, IDis
             }
             Readiness.Add(new ReadinessFinding("DIRECT_REGISTRATION", (!flag) ? FindingSeverity.Warning : FindingSeverity.Information, flag ? "Direct JSON appears registered in JsonFiles.json." : "Direct registration was not confirmed."));
         }
-        if (Conflicts.Count > 0)
+        int confirmedConflicts = Conflicts.Count(item => item.Severity == FindingSeverity.Error);
+        int potentialConflicts = Conflicts.Count - confirmedConflicts;
+        if (confirmedConflicts > 0)
         {
-            Readiness.Add(new ReadinessFinding("KNOWN_CONFLICTS", FindingSeverity.Error, $"{Conflicts.Count} high-confidence slot collision finding(s) require review."));
+            Readiness.Add(new ReadinessFinding("KNOWN_CONFLICTS", FindingSeverity.Error, $"{confirmedConflicts} same-file slot collision coordinate(s) require correction."));
+        }
+        if (potentialConflicts > 0)
+        {
+            Readiness.Add(new ReadinessFinding("POTENTIAL_CROSS_FILE_CONFLICTS", FindingSeverity.Warning, $"{potentialConflicts} potential cross-file collision coordinate(s) require enabled-mod review; exact Direct/Unverum mirrors are already collapsed."));
         }
         if (Duplicates.Count > 0)
         {
-            Readiness.Add(new ReadinessFinding("KNOWN_DUPLICATES", FindingSeverity.Warning, $"{Duplicates.Count} semantic duplicate group(s) require inspection; none are removed automatically."));
+            Readiness.Add(new ReadinessFinding("KNOWN_DUPLICATES", FindingSeverity.Warning, $"{Duplicates.Count} non-mirror semantic duplicate group(s) require inspection; none are removed automatically."));
         }
         string text = Encoding.UTF8.GetString(documents.Serialize(project.Document));
         if (text.Contains("C:\\Users\\", StringComparison.OrdinalIgnoreCase) || text.Contains("C:\\\\Users\\\\", StringComparison.OrdinalIgnoreCase))
@@ -3235,6 +3675,7 @@ public sealed class ConvergenceWorkspaceViewModel : INotifyPropertyChanged, IDis
         string propertyName = e.PropertyName;
         if ((propertyName == "Project" || propertyName == "HasProject") ? true : false)
         {
+            ((RelayCommand)EditLoadedJsonCommand).NotifyCanExecuteChanged();
             ((RelayCommand)ApplyBuilderCommand).NotifyCanExecuteChanged();
             ((AsyncRelayCommand)InsertTemplateCommand).NotifyCanExecuteChanged();
             ((AsyncRelayCommand)SaveUserTemplateCommand).NotifyCanExecuteChanged();
@@ -3243,6 +3684,11 @@ public sealed class ConvergenceWorkspaceViewModel : INotifyPropertyChanged, IDis
             ((RelayCommand)PreviewRetargetCommand).NotifyCanExecuteChanged();
             ((RelayCommand)PreviewAssetCleanCommand).NotifyCanExecuteChanged();
             RefreshReadiness();
+        }
+        else if (propertyName == "Settings")
+        {
+            OnPropertyChanged("ShowHiddenCharacters");
+            FilterCharacters();
         }
     }
 
@@ -3524,6 +3970,16 @@ public sealed class ConvergenceWorkspaceViewModel : INotifyPropertyChanged, IDis
     private static string[] SplitPaths(string value)
     {
         return value.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Distinct<string>(StringComparer.OrdinalIgnoreCase).ToArray();
+    }
+
+    private static bool IsInside(string? root, string path)
+    {
+        if (string.IsNullOrWhiteSpace(root))
+        {
+            return false;
+        }
+        string normalizedRoot = Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+        return Path.GetFullPath(path).StartsWith(normalizedRoot, StringComparison.OrdinalIgnoreCase);
     }
 
     private void UpdateSettings(SparkForgeSettings settings)

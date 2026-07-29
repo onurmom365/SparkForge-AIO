@@ -32,8 +32,23 @@ This evaluation is based on the recovered native source, the current Quick Build
 - Added a compact route map, immediate indexed/draft conflict state, explicit terminal-result selection, and follow-up customization for any ending character.
 - Kept the free-form canvas as an Advanced view backed by the same graph document.
 - Added indexed matching-file discovery and one-click, read-only Chain Wizard loading from the character catalog.
+- Made the configured CSS catalogs authoritative for mod roster names and visibility; normal mods remain visible, the CSS-hidden preference persists, and JSON-only utility IDs no longer create catalog noise.
+- Made Chain Wizard reset clear both its combined session and graph, and made new branches begin at the next clockwise supported slot.
+- Put precise indexed-conflict feedback, a smart fix, manual editing, and explicit acknowledgement beside the route being configured.
+- Added a single-file Diagnostics repair flow with exact preview, guarded approval, automatic backup, and adjacent restore. Bulk repair remains intentionally unavailable.
 - Added character sorting by name, ID, and Vanilla/DLC/Mod roster.
-- Added a composable build session: completed sections can flow into optional aura, attack, animation, costume/UI, audio, or transformation work and export as one sparse JSON.
+- Replaced duplicated ascending/descending sort entries with one field selector and one direction button in the catalog and reusable picker; added adjacent clear controls to high-value searches.
+- Expanded Clone step 3 into base-copy or customized-copy modes. Both produce the complete known-good clone baseline in the initial flow; customized mode overlays selected donors without dropping the base character's unaltered fields or requiring a follow-up section.
+- Grouped Diagnostics conflicts by source character card, then kept the exact reason, affected files, proposed fix, backup, and restore controls in the selected-character review.
+- Made aura and clone donors explicitly searchable, expanded always-aura choices to the complete 31-key reference with exact keys and effect descriptions, removed the unsupported level-5 choice, placed move substitution flags on their parent donor rows, and removed the Clone Wizard’s nested scrollbar.
+- Added a searchable Field Guide reference for all eight known accessory IDs with development-only warnings; withheld automatic accessory, stage, and BGM generation where the current action schema and fixtures do not prove a safe writer.
+- Reworked Duplicates and Transform Map into master/detail diagnostic views with plain-language purpose, selected-file evidence, and route-specific visual feedback.
+- Added a composable build session: completed sections can flow into optional aura, attack, animation, costume/UI, audio, or transformation work and export as one JSON, using sparse edits for existing characters and a complete recipe for new clones.
+- Added **Edit loaded JSON** routing: clone, transformation, and fusion recipes enter the matching wizard automatically, while mixed files present two clear choices and retain the source as an unchanged in-memory working copy.
+- Prefilled existing clone recipes in the Clone Wizard without renaming entries, duplicating companion actions, or dropping unknown fields; modded move donors now carry a nearby runtime-compatibility warning.
+- Carried a loaded JSON's existing stem into the export package/build name, placed clone intro and character-select animation choices together, and added controller-button hints anywhere ordinary move slots are chosen.
+- Tightened the move-donor warning to reflect observed DLC/mod runtime fallback without claiming that every custom combination fails.
+- Removed the duplicate export dialog from the completed-workflow path. The final wizard step now validates and exports directly, while the package-name field appears only for package output.
 - Added Vanilla, DLC, and Mod tags to catalog results, character cards, and the picker.
 - Split the redundant transformation example into a two-link forward chain and a separate transformation-with-revert starter.
 - Added this evaluation and a task-oriented user guide.
@@ -59,7 +74,7 @@ This evaluation is based on the recovered native source, the current Quick Build
 | Character picker | Filters, results, preview, and manual IDs compete for space. | Put search and source filters in one compact header; keep manual ID as an always-visible fallback row; add a right-click action menu for common destinations. |
 | Character page | Eleven actions compete equally after selecting a character. | Group into **Create**, **Change**, and **Connect**; make the last-used or recommended action primary while keeping every action one click away. |
 | Validation | Some findings are summarized away from their fields. | Add inline error text and focus the first invalid field when validation fails. Preserve the full finding list for advanced review. |
-| Export | Users must mentally track what will be written. | Keep a compact, persistent “Will export” summary with destination, JSON name, package metadata, action count, and overwrite behavior. |
+| Export | Users must mentally track what will be written. | **Partially implemented:** the final wizard step exports directly and hides package-only fields for non-package output. Add a compact persistent “Will export” summary with destination, JSON name, action count, and overwrite behavior. |
 | Resources | Search works, but the guide body is plain text. | Add related-article links and task launch buttons such as **Open Transformation Chain**. Keep examples separate from personal templates. |
 
 ### P2 — depth without clutter

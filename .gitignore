@@ -11,6 +11,7 @@ artifacts/
 publish/
 
 .dotnet-home/
+.dotnet-sdk/
 .recovery-compare*/
 .recovery-smoke/
 .recovery-tools/

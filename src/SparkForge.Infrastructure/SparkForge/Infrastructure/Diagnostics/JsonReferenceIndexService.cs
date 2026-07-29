@@ -50,7 +50,16 @@ public sealed class JsonReferenceIndexService : IJsonReferenceIndexService
             }
             catch (Exception ex) when (((ex is IOException || ex is UnauthorizedAccessException || ex is JsonDocumentFormatException) ? 1 : 0) != 0)
             {
-                warnings.Enqueue(file.Path + ": " + ex.Message);
+                bool ignoredNonZeroSparkRoot = ex is JsonDocumentFormatException
+                    && ex.Message.Contains("root must be a JSON object", StringComparison.OrdinalIgnoreCase);
+                if (ignoredNonZeroSparkRoot)
+                {
+                    Interlocked.Increment(ref parsed);
+                }
+                else
+                {
+                    warnings.Enqueue(file.Path + ": " + ex.Message);
+                }
             }
             finally
             {
@@ -67,7 +76,12 @@ public sealed class JsonReferenceIndexService : IJsonReferenceIndexService
             .ToArray(), warnings.ToArray(), files.Count, parsed, DateTimeOffset.UtcNow, parsed != files.Count);
         void Parse(DiscoveredFile file, ConcurrentBag<IndexedJsonEntry> targetEntries, ConcurrentBag<JsonReference> targetReferences, ConcurrentBag<TransformationReference> targetTransformations)
         {
-            foreach (KeyValuePair<string, JsonNode> item in documents.Load(File.ReadAllBytes(file.Path)).Root)
+            SparkForgeJsonDocument document = documents.Load(File.ReadAllBytes(file.Path));
+            if (document.Root["ZeroSparkVersion"] == null)
+            {
+                return;
+            }
+            foreach (KeyValuePair<string, JsonNode> item in document.Root)
             {
                 if (!(item.Key == "ZeroSparkVersion") && item.Value is JsonObject jsonObject)
                 {

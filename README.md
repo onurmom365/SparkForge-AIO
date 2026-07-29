@@ -2,17 +2,15 @@
 
 SparkForge AIO is a visual Windows toolkit for creating, editing, diagnosing, and packaging ZeroSpark JSON mods for Dragon Ball: Sparking! ZERO.
 
-## Native experimental release
+## Native public preview
 
-The native C#/.NET version is currently an experimental public preview.
-
-The established Python version remains available on GameBanana while the native version receives additional public testing and interface refinement.
+The native C#/.NET version is ready for public preview testing. It runs without Python while retaining guarded previews, backups, and explicit confirmation for live-write workflows.
 
 ## Download
 
 Open the repository's **Releases** page and download:
 
-`SparkForge-AIO-Native-Experimental-win-x64.zip`
+`SparkForge-AIO-Native-Public-Preview-win-x64.zip`
 
 Do not download the automatically generated “Source code” archives. Those contain repository contents, not the compiled Windows application.
 
@@ -55,6 +53,8 @@ Confirmed working during current testing includes:
 
 Quick Build can compose several selected changes into one sparse JSON before export. Fusion and Clone use a short guided flow, then offer optional result-character customization without saving and reopening an intermediate file.
 
+Opened JSON files can also continue through **Edit loaded JSON**. SparkForge routes unambiguous clone, transformation, and fusion recipes to the matching wizard and asks only when a file is mixed; the source remains unchanged in memory until an explicitly approved export.
+
 Some advanced combinations remain dependent on the installed mods, assets, donors, and loader version.
 
 ## Help and interface guidance
@@ -64,11 +64,11 @@ Some advanced combinations remain dependent on the installed mods, assets, donor
 - [`docs/ROSTER_CLASSIFICATION.md`](docs/ROSTER_CLASSIFICATION.md) records the Vanilla/DLC/Mod tagging rule and the explicit DLC update process.
 - The application includes searchable Field Guide, Tutorial, and FAQ articles under **Resources > Guides & FAQ**.
 
-## Source recovery
+## Source provenance
 
-The current source tree was recovered from the published `1.0.0-rc.2` native preview after the original local development checkout was lost. Recovery evidence, limitations, and the immutable release manifest are documented under [`docs/recovery`](docs/recovery).
+The current source tree was reconstructed from the published `1.0.0-rc.2` native preview. Recovery evidence, limitations, and the immutable release manifest are documented under [`docs/recovery`](docs/recovery).
 
-The published rc.2 binary remains the behavioral reference until the replacement regression suite is complete.
+The published rc.2 binary and immutable manifest remain behavioral references for release verification.
 
 ## Development build
 

@@ -43,8 +43,13 @@ public sealed class JsonSettingsStore : ISettingsStore, IDisposable
                 {
                     throw new JsonException("The settings document contains JSON null.");
                 }
+                bool legacyCatalogVisibility = sparkForgeSettings.Version < 2;
                 result = sparkForgeSettings with
                 {
+                    Version = 2,
+                    ShowHiddenCharacters = legacyCatalogVisibility
+                        ? false
+                        : sparkForgeSettings.ShowHiddenCharacters,
                     PortableMode = location.PortableMode
                 };
             }

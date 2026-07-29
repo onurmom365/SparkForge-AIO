@@ -14,12 +14,20 @@ using SparkForge.App.Commands;
 using SparkForge.App.Services;
 using SparkForge.Core.Contracts;
 using SparkForge.Core.Json;
+using SparkForge.Core.Projects;
+using SparkForge.Core.ReferenceData;
+using SparkForge.Core.Schemas;
 using SparkForge.Core.Settings;
 
 namespace SparkForge.App.ViewModels;
 
 public sealed class QuickBuildViewModel : INotifyPropertyChanged, IDisposable
 {
+    private sealed record ActionEntryLocation(
+        string GroupName,
+        string EntryName,
+        JsonObject Value);
+
     private readonly ProjectWorkspaceViewModel project;
 
     private readonly ICharacterCatalogService catalogService;
@@ -39,6 +47,8 @@ public sealed class QuickBuildViewModel : INotifyPropertyChanged, IDisposable
     private readonly ICharacterPickerService picker;
 
     private readonly IProjectDialogService dialogs;
+
+    private readonly IJsonDocumentService documents;
 
     private readonly QuickBuildSession session = new QuickBuildSession();
 
@@ -160,6 +170,16 @@ public sealed class QuickBuildViewModel : INotifyPropertyChanged, IDisposable
 
     private string iconPath = string.Empty;
 
+    private string cloneFaceChip1P = string.Empty;
+
+    private string cloneFaceChipCharacterSelect1P = string.Empty;
+
+    private string cloneFaceChip2P = string.Empty;
+
+    private string cloneFaceChipCharacterSelect2P = string.Empty;
+
+    private string cloneTransformationIcon = string.Empty;
+
     private string audioEnglish = string.Empty;
 
     private string audioJapanese = string.Empty;
@@ -177,6 +197,20 @@ public sealed class QuickBuildViewModel : INotifyPropertyChanged, IDisposable
     private bool cloneCostumes = true;
 
     private bool cloneItems = true;
+
+    private bool cloneWholeCharacter = true;
+
+    private bool preserveImportedCloneAssetPaths;
+
+    private CompleteCloneSourceEntries? importedCloneSourceEntries;
+
+    private CloneCustomizationFieldViewModel? cloneIntroAnimationField;
+
+    private SparkForgeJsonDocument? loadedJsonDocument;
+
+    private string? loadedJsonPath;
+
+    private ExistingJsonRecipeDetection? loadedJsonDetection;
 
     private bool includeRevert;
 
@@ -327,7 +361,22 @@ public sealed class QuickBuildViewModel : INotifyPropertyChanged, IDisposable
 
     public ObservableCollection<ChainJsonMatch> ChainJsonMatches { get; } = new ObservableCollection<ChainJsonMatch>();
 
-    public ObservableCollection<string> AuraKeyChoices { get; } = new ObservableCollection<string> { string.Empty };
+    public ObservableCollection<KnownTextChoice> AuraKeyChoices { get; } = new(
+        new[]
+        {
+            new KnownTextChoice(
+                string.Empty,
+                "Omit · no persistent aura key",
+                "Leave the corresponding JSON field out.")
+        }.Concat(
+            KnownAuraKeys.All.Select(
+                item => new KnownTextChoice(item.Value, item.Label, item.Description))));
+
+    public ObservableCollection<CloneCustomizationFieldViewModel> CloneAnimationFields { get; } = new();
+
+    public ObservableCollection<CloneCustomizationFieldViewModel> CloneMoveFields { get; } = new();
+
+    public ObservableCollection<CloneCustomizationFieldViewModel> CloneAuraDataFields { get; } = new();
 
     public ObservableCollection<PathSettingRowViewModel> PathSettings { get; }
 
@@ -363,6 +412,18 @@ public sealed class QuickBuildViewModel : INotifyPropertyChanged, IDisposable
     }
 
     public bool HasChainJsonMatches => ChainJsonMatches.Count > 0;
+
+    public bool HasLoadedJsonSource => loadedJsonDocument != null && loadedJsonDetection != null;
+
+    public bool CanImportLoadedClone => loadedJsonDetection?.HasCloneRecipe == true;
+
+    public bool CanImportLoadedConnections => loadedJsonDetection?.HasConnectionRecipe == true;
+
+    public string LoadedJsonSummary => loadedJsonDetection?.Summary ?? string.Empty;
+
+    public string LoadedJsonSourceLabel => string.IsNullOrWhiteSpace(loadedJsonPath)
+        ? string.Empty
+        : Path.GetFileName(loadedJsonPath) + " · read-only working source; disk is unchanged";
 
     public string ChainJsonMatchSummary => HasChainJsonMatches
         ? $"{ChainJsonMatches.Count} indexed JSON file{(ChainJsonMatches.Count == 1 ? string.Empty : "s")} already reference this character."
@@ -497,6 +558,56 @@ public sealed class QuickBuildViewModel : INotifyPropertyChanged, IDisposable
 
     public bool IsAdvanced => project.Settings.Mode == SparkForgeMode.Advanced;
 
+    public bool CloneWholeCharacter
+    {
+        get => cloneWholeCharacter;
+        set
+        {
+            if (SetField(ref cloneWholeCharacter, value, nameof(CloneWholeCharacter)))
+            {
+                OnPropertyChanged(nameof(CloneSelectiveCharacter));
+                OnPropertyChanged(nameof(CloneModeSummary));
+                MarkDraftChanged();
+            }
+        }
+    }
+
+    public bool CloneSelectiveCharacter
+    {
+        get => !CloneWholeCharacter;
+        set
+        {
+            if (value)
+            {
+                CloneWholeCharacter = false;
+            }
+        }
+    }
+
+    public int CloneSelectedFieldCount =>
+        AllCloneCustomizationFields().Count(item => item.IsIncluded)
+        + (CharacterSelectAnimationDonor != null
+           && !CharacterSelectAnimationDonor.Id.Equals(
+               PrimaryCharacter?.Id,
+               StringComparison.OrdinalIgnoreCase)
+            ? 1
+            : 0);
+
+    public string CloneModeSummary => CloneWholeCharacter
+        ? "Base copy: every required clone field keeps the base character as its donor."
+        : $"Customized copy: the complete base recipe remains present, with {CloneSelectedFieldCount} selected override{(CloneSelectedFieldCount == 1 ? string.Empty : "s")}.";
+
+    public string CloneAssetDefaultsSummary => preserveImportedCloneAssetPaths
+        ? "The original clone's model, portrait, UI, and audio paths are preserved. Change only the fields you intend to replace."
+        : UsesOfficialCloneAssetDefaults(PrimaryCharacter)
+            ? "Official roster paths will be filled automatically for the costume model, item icon, both face chips, both character-select portraits, transformation icon, and English/Japanese/SFX audio."
+            : "Mod-character warning: SparkForge cannot safely guess custom model, image, or audio object paths. Supply every path below before adding this clone.";
+
+    public bool RequiresManualCloneAssetPaths =>
+        PrimaryCharacter != null
+        && !preserveImportedCloneAssetPaths
+        && !UsesOfficialCloneAssetDefaults(PrimaryCharacter);
+
     public static bool RequiresProject => false;
 
     public CharacterRecord? PrimaryCharacter
@@ -510,6 +621,12 @@ public sealed class QuickBuildViewModel : INotifyPropertyChanged, IDisposable
             if (SetField(ref primaryCharacter, value, "PrimaryCharacter"))
             {
                 PrimaryCard.Character = value;
+                foreach (CloneCustomizationFieldViewModel customizationField in AllCloneCustomizationFields())
+                {
+                    customizationField.SetBaseDefault(value?.Id);
+                }
+                OnPropertyChanged(nameof(CloneAssetDefaultsSummary));
+                OnPropertyChanged(nameof(RequiresManualCloneAssetPaths));
                 SyncSession();
                 _ = ResolveCardAsync(PrimaryCard, value);
                 RefreshChainJsonMatches();
@@ -564,6 +681,18 @@ public sealed class QuickBuildViewModel : INotifyPropertyChanged, IDisposable
             {
                 IntroAnimationCard.Character = value;
                 _ = ResolveCardAsync(IntroAnimationCard, value);
+                if (IsClone && cloneIntroAnimationField != null)
+                {
+                    if (value == null)
+                    {
+                        cloneIntroAnimationField.Clear();
+                        cloneIntroAnimationField.SetBaseDefault(PrimaryCharacter?.Id);
+                    }
+                    else
+                    {
+                        cloneIntroAnimationField.UseCharacter(value.Id);
+                    }
+                }
                 OnPropertyChanged("CustomizeSelectionSummary");
                 MarkDraftChanged();
             }
@@ -583,6 +712,8 @@ public sealed class QuickBuildViewModel : INotifyPropertyChanged, IDisposable
                 CharacterSelectAnimationCard.Character = value;
                 _ = ResolveCardAsync(CharacterSelectAnimationCard, value);
                 OnPropertyChanged("CustomizeSelectionSummary");
+                OnPropertyChanged(nameof(CloneSelectedFieldCount));
+                OnPropertyChanged(nameof(CloneModeSummary));
                 MarkDraftChanged();
             }
         }
@@ -1146,10 +1277,13 @@ public sealed class QuickBuildViewModel : INotifyPropertyChanged, IDisposable
             if (SetField(ref battleAuraKey, value ?? string.Empty, "BattleAuraKey"))
             {
                 RememberAuraKey(value);
+                OnPropertyChanged(nameof(BattleAuraDescription));
                 MarkDraftChanged();
             }
         }
     }
+
+    public string BattleAuraDescription => DescribeAuraKey(BattleAuraKey);
 
     public string AlwaysAuraKey
     {
@@ -1162,10 +1296,13 @@ public sealed class QuickBuildViewModel : INotifyPropertyChanged, IDisposable
             if (SetField(ref alwaysAuraKey, value ?? string.Empty, "AlwaysAuraKey"))
             {
                 RememberAuraKey(value);
+                OnPropertyChanged(nameof(AlwaysAuraDescription));
                 MarkDraftChanged();
             }
         }
     }
+
+    public string AlwaysAuraDescription => DescribeAuraKey(AlwaysAuraKey);
 
     public string AbilityChoice
     {
@@ -1590,12 +1727,15 @@ public sealed class QuickBuildViewModel : INotifyPropertyChanged, IDisposable
             {
                 UpdateExportDestination();
                 OnPropertyChanged("IsDirectExport");
+                OnPropertyChanged("IsPackageExport");
                 OnPropertyChanged("ExportExplanation");
             }
         }
     }
 
     public bool IsDirectExport => ExportKind == QuickBuildExportKind.DirectZeroSpark;
+
+    public bool IsPackageExport => ExportKind == QuickBuildExportKind.UnverumPackage;
 
     public string ExportExplanation => ExportKind switch
     {
@@ -1694,6 +1834,10 @@ public sealed class QuickBuildViewModel : INotifyPropertyChanged, IDisposable
 
     public ICommand ImportSelectedChainJsonCommand { get; }
 
+    public ICommand ImportLoadedCloneCommand { get; }
+
+    public ICommand ImportLoadedConnectionsCommand { get; }
+
     public ICommand ChooseChainFollowOnCommand { get; }
 
     public ICommand FinishChainBuildCommand { get; }
@@ -1742,8 +1886,9 @@ public sealed class QuickBuildViewModel : INotifyPropertyChanged, IDisposable
         this.paths = paths ?? throw new ArgumentNullException("paths");
         this.picker = picker ?? throw new ArgumentNullException("picker");
         this.dialogs = dialogs ?? throw new ArgumentNullException("dialogs");
+        InitializeCloneCustomizationFields();
         ArgumentNullException.ThrowIfNull(graphService, "graphService");
-        ArgumentNullException.ThrowIfNull(documents, "documents");
+        this.documents = documents ?? throw new ArgumentNullException("documents");
         TaskChoices = CreateTaskChoices();
         TaskGroups = TaskChoices
             .GroupBy(choice => choice.Category, StringComparer.Ordinal)
@@ -1796,6 +1941,24 @@ public sealed class QuickBuildViewModel : INotifyPropertyChanged, IDisposable
         }, (object? _) => IsTransformation && (object)SecondaryCharacter != null);
         ClearPersonalizeSupportCommand = new RelayCommand(ClearPersonalizeSupport);
         ClearCustomizeDonorCommand = new RelayCommand(ClearCustomizeDonor);
+        ChooseCloneFieldDonorCommand = new RelayCommand(ChooseCloneFieldDonor, parameter => parameter is CloneCustomizationFieldViewModel { IsCharacterId: true });
+        UseBaseForCloneFieldCommand = new RelayCommand(
+            parameter =>
+            {
+                if (parameter is CloneCustomizationFieldViewModel field && PrimaryCharacter != null)
+                {
+                    field.UseCharacter(PrimaryCharacter.Id);
+                }
+            },
+            parameter => parameter is CloneCustomizationFieldViewModel { IsCharacterId: true } && PrimaryCharacter != null);
+        ClearCloneFieldCommand = new RelayCommand(parameter =>
+        {
+            if (parameter is CloneCustomizationFieldViewModel field)
+            {
+                field.Clear();
+                field.SetBaseDefault(PrimaryCharacter?.Id);
+            }
+        });
         ChooseTaskCommand = new RelayCommand(ChooseTask);
         ShowTaskLauncherCommand = new RelayCommand(delegate
         {
@@ -1855,6 +2018,12 @@ public sealed class QuickBuildViewModel : INotifyPropertyChanged, IDisposable
                 ImportChainJson(SelectedChainJsonMatch.Path, PrimaryCharacter);
             }
         }, (object? _) => SelectedChainJsonMatch != null);
+        ImportLoadedCloneCommand = new RelayCommand(
+            delegate { ImportLoadedCloneRecipe(); },
+            (object? _) => CanImportLoadedClone);
+        ImportLoadedConnectionsCommand = new RelayCommand(
+            delegate { ImportLoadedConnections(); },
+            (object? _) => CanImportLoadedConnections);
         ChooseChainFollowOnCommand = new RelayCommand(ChooseChainFollowOn, (object? _) => Graph.SelectedTerminalNode != null);
         FinishChainBuildCommand = new RelayCommand(delegate
         {
@@ -1899,6 +2068,12 @@ public sealed class QuickBuildViewModel : INotifyPropertyChanged, IDisposable
         ScheduleRecommendation();
     }
 
+    public ICommand ChooseCloneFieldDonorCommand { get; }
+
+    public ICommand UseBaseForCloneFieldCommand { get; }
+
+    public ICommand ClearCloneFieldCommand { get; }
+
     public void Preselect(QuickBuildTask task, CharacterRecord character)
     {
         SelectedTask = TaskChoices.Single((QuickBuildTaskChoice item) => item.Task == task);
@@ -1924,10 +2099,12 @@ public sealed class QuickBuildViewModel : INotifyPropertyChanged, IDisposable
         ExportKind = QuickBuildExportKind.ExistingJson;
         ExportDestination = Path.GetFullPath(path);
         ExportJsonName = Path.GetFileName(path);
+        ExportPackageName = Path.GetFileNameWithoutExtension(path);
         IsTaskLauncherVisible = false;
         currentSectionCommitted = false;
         preview = null;
-        Status = $"Loaded {Path.GetFileName(path)} into the Chain Wizard as an in-memory working copy. No file was changed. Exporting back to this path requires overwrite approval";
+        string editor = Graph.IsFusionStyle ? "Fusion Connection Wizard" : "Transformation Chain Wizard";
+        Status = $"Loaded {Path.GetFileName(path)} into the {editor} as an in-memory working copy. No file was changed. Exporting back to this path requires overwrite approval";
         if (IsInside(project.Settings.GameRoot, path))
         {
             Status += " and a separate live-game confirmation.";
@@ -1942,6 +2119,324 @@ public sealed class QuickBuildViewModel : INotifyPropertyChanged, IDisposable
         }
         RefreshChainJsonMatches();
         return true;
+    }
+
+    public bool ImportExistingJson(SparkForgeJsonDocument document, string path)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        string fullPath = Path.GetFullPath(path);
+        SparkForgeJsonDocument snapshot = documents.Load(documents.Serialize(document));
+        ExistingJsonRecipeDetection detection = ExistingJsonRecipeDetector.Detect(snapshot);
+        session.ClearCompletedSections();
+        CompletedSectionLabels.Clear();
+        session.AttachSource(snapshot, fullPath, snapshot.Root.ToJsonString());
+        loadedJsonDocument = snapshot;
+        loadedJsonPath = fullPath;
+        loadedJsonDetection = detection;
+        importedCloneSourceEntries = null;
+        preview = null;
+        currentSectionCommitted = false;
+        ShowFollowOn = false;
+        ExportKind = QuickBuildExportKind.ExistingJson;
+        ExportDestination = fullPath;
+        ExportJsonName = Path.GetFileName(fullPath);
+        ExportPackageName = Path.GetFileNameWithoutExtension(fullPath);
+        NotifyLoadedJsonChanged();
+
+        bool routed = detection.Kind switch
+        {
+            ExistingJsonRecipeKind.Clone => ImportLoadedCloneRecipe(),
+            ExistingJsonRecipeKind.Transformation or ExistingJsonRecipeKind.Fusion =>
+                ImportLoadedConnections(),
+            _ => false
+        };
+        if (!routed)
+        {
+            IsTaskLauncherVisible = true;
+            Status = detection.Summary + " Nothing has been written.";
+        }
+        NotifyBuildSessionChanged();
+        return routed || detection.RecognizedActionCount > 0;
+    }
+
+    private bool ImportLoadedConnections()
+    {
+        if (loadedJsonDocument == null || string.IsNullOrWhiteSpace(loadedJsonPath))
+        {
+            Status = "Open a JSON before choosing a connection editor.";
+            return false;
+        }
+        if (!Graph.ImportFromDocument(loadedJsonDocument, loadedJsonPath))
+        {
+            return false;
+        }
+        SelectedTask = TaskChoices.Single(item => item.Task == QuickBuildTask.TransformationChain);
+        ExportKind = QuickBuildExportKind.ExistingJson;
+        ExportDestination = loadedJsonPath;
+        ExportJsonName = Path.GetFileName(loadedJsonPath);
+        ExportPackageName = Path.GetFileNameWithoutExtension(loadedJsonPath);
+        IsTaskLauncherVisible = false;
+        currentSectionCommitted = false;
+        preview = null;
+        string editor = Graph.IsFusionStyle
+            ? "Fusion Connection Wizard"
+            : "Transformation Chain Wizard";
+        Status = $"Detected and loaded {Path.GetFileName(loadedJsonPath)} into the {editor}. The source remains an in-memory working copy until export; unrelated and unknown entries stay preserved.";
+        foreach (TransformationGraphEdge edge in Graph.Edges)
+        {
+            RecommendGraphSlot(edge);
+        }
+        return true;
+    }
+
+    private bool ImportLoadedCloneRecipe()
+    {
+        if (loadedJsonDocument == null || string.IsNullOrWhiteSpace(loadedJsonPath))
+        {
+            Status = "Open a JSON before choosing the Clone Wizard.";
+            return false;
+        }
+        ActionEntryLocation[] createEntries = FindEntries(
+            loadedJsonDocument,
+            "CreateCharacter").ToArray();
+        if (createEntries.Length != 1)
+        {
+            Status = createEntries.Length == 0
+                ? "This JSON does not contain a CreateCharacter recipe."
+                : "This JSON contains multiple clone recipes. Choose a specific recipe in Advanced mode; no automatic selection was made.";
+            IsTaskLauncherVisible = true;
+            return false;
+        }
+
+        ActionEntryLocation create = createEntries[0];
+        string newCharacterId = Text(create.Value["NewCharacterID"]);
+        string baseCharacterId = Text(create.Value["BaseCharacterID"]);
+        if (string.IsNullOrWhiteSpace(newCharacterId)
+            || string.IsNullOrWhiteSpace(baseCharacterId))
+        {
+            Status = "The CreateCharacter recipe is missing NewCharacterID or BaseCharacterID. It was not rewritten.";
+            return false;
+        }
+
+        ActionEntryLocation? customize = FindCompanion(
+            loadedJsonDocument,
+            create.GroupName,
+            "CustomizeCharacter",
+            newCharacterId);
+        ActionEntryLocation? costume = FindCompanion(
+            loadedJsonDocument,
+            create.GroupName,
+            "SetCostume",
+            newCharacterId);
+        ActionEntryLocation? ui = FindCompanion(
+            loadedJsonDocument,
+            create.GroupName,
+            "SetUIData",
+            newCharacterId);
+        ActionEntryLocation? audio = FindCompanion(
+            loadedJsonDocument,
+            create.GroupName,
+            "SetAudioFiles",
+            newCharacterId);
+        importedCloneSourceEntries = new CompleteCloneSourceEntries(
+            SourceEntry(create),
+            SourceEntryOrNull(customize),
+            SourceEntryOrNull(costume),
+            SourceEntryOrNull(ui),
+            SourceEntryOrNull(audio));
+
+        foreach (CloneCustomizationFieldViewModel field in AllCloneCustomizationFields())
+        {
+            field.Clear();
+        }
+        CharacterRecord baseCharacter = FindCharacter(baseCharacterId)
+            ?? catalogService.CreateManual(baseCharacterId, baseCharacterId);
+        SelectedTask = TaskChoices.Single(item => item.Task == QuickBuildTask.CompleteClone);
+        PrimaryCharacter = baseCharacter;
+        GroupName = create.GroupName;
+        NewCharacterId = newCharacterId;
+        DisplayName = Text(create.Value["Name"]);
+        FormName = Text(create.Value["FormName"]);
+        Dp = Integer(create.Value["DP"], 5);
+        CloneCostumes = Boolean(create.Value["CloneCostumes"], true);
+        CloneItems = Boolean(create.Value["CloneItems"], true);
+
+        LoadCloneCustomizeFields(customize?.Value, baseCharacterId);
+        preserveImportedCloneAssetPaths = HasCompleteCloneAssetPaths(costume, ui, audio);
+        IconPath = Text(costume?.Value["IconPath"]);
+        CostumePath = Text(costume?.Value["BPCHRPath"]);
+        CloneFaceChip1P = Text(ui?.Value["FaceChip1P"]);
+        CloneFaceChip2P = Text(ui?.Value["FaceChip2P"]);
+        CloneFaceChipCharacterSelect1P = Text(ui?.Value["FaceChipCharacterSelect1P"]);
+        CloneFaceChipCharacterSelect2P = Text(ui?.Value["FaceChipCharacterSelect2P"]);
+        CloneTransformationIcon = Text(ui?.Value["FaceChipTransformation"]);
+        string characterSelectAnimation = Text(ui?.Value["CharacterSelectAnimation"]);
+        CharacterSelectAnimationDonor =
+            string.IsNullOrWhiteSpace(characterSelectAnimation)
+            || characterSelectAnimation.Equals(
+                baseCharacterId,
+                StringComparison.OrdinalIgnoreCase)
+                ? null
+                : FindCharacter(characterSelectAnimation)
+                  ?? catalogService.CreateManual(
+                      characterSelectAnimation,
+                      characterSelectAnimation);
+        string introAnimation = cloneIntroAnimationField?.Value ?? string.Empty;
+        IntroAnimationDonor =
+            string.IsNullOrWhiteSpace(introAnimation)
+            || introAnimation.Equals(baseCharacterId, StringComparison.OrdinalIgnoreCase)
+                ? null
+                : FindCharacter(introAnimation)
+                  ?? catalogService.CreateManual(introAnimation, introAnimation);
+        CloneWholeCharacter = CloneSelectedFieldCount == 0;
+        AudioEnglish = Text(audio?.Value["English"]);
+        AudioJapanese = Text(audio?.Value["Japanese"]);
+        AudioSfx = Text(audio?.Value["SFX"]);
+        OnPropertyChanged(nameof(CloneAssetDefaultsSummary));
+        OnPropertyChanged(nameof(RequiresManualCloneAssetPaths));
+        SetGuidedStep(1);
+        IsTaskLauncherVisible = false;
+        Status = $"Detected one clone recipe in {Path.GetFileName(loadedJsonPath)} and prefilled the Clone Wizard. The original JSON is unchanged; saving over it still requires approval and creates a recoverable backup.";
+        return true;
+    }
+
+    private void LoadCloneCustomizeFields(JsonObject? value, string baseCharacterId)
+    {
+        if (value == null)
+        {
+            return;
+        }
+        foreach (CloneCustomizationFieldViewModel field in AllCloneCustomizationFields())
+        {
+            JsonNode? node = value[field.JsonName];
+            if (node == null)
+            {
+                continue;
+            }
+            if (field.IsBoolean)
+            {
+                if (node is JsonValue booleanNode
+                    && booleanNode.TryGetValue(out bool booleanValue)
+                    && booleanValue)
+                {
+                    field.BooleanValue = true;
+                }
+                continue;
+            }
+            string fieldValue = Text(node);
+            bool differsFromBase = field.IsCharacterId
+                ? !fieldValue.Equals(baseCharacterId, StringComparison.OrdinalIgnoreCase)
+                : !string.IsNullOrWhiteSpace(fieldValue);
+            if (differsFromBase)
+            {
+                field.Value = fieldValue;
+            }
+        }
+    }
+
+    private static IEnumerable<ActionEntryLocation> FindEntries(
+        SparkForgeJsonDocument document,
+        string actionName)
+    {
+        foreach ((string groupName, JsonNode? groupNode) in document.Root)
+        {
+            if (groupNode is not JsonObject group)
+            {
+                continue;
+            }
+            foreach ((string entryName, JsonNode? entryNode) in group)
+            {
+                if (entryNode is JsonObject value
+                    && ExistingJsonRecipeDetector.ActionName(entryName)
+                        .Equals(actionName, StringComparison.Ordinal))
+                {
+                    yield return new ActionEntryLocation(groupName, entryName, value);
+                }
+            }
+        }
+    }
+
+    private static ActionEntryLocation? FindCompanion(
+        SparkForgeJsonDocument document,
+        string groupName,
+        string actionName,
+        string targetCharacterId)
+    {
+        return FindEntries(document, actionName)
+            .FirstOrDefault(entry =>
+                entry.GroupName.Equals(groupName, StringComparison.Ordinal)
+                && Text(entry.Value["TargetCharacterID"])
+                    .Equals(targetCharacterId, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private static CompleteCloneSourceEntry SourceEntry(ActionEntryLocation entry)
+    {
+        return new CompleteCloneSourceEntry(
+            entry.EntryName,
+            (JsonObject)entry.Value.DeepClone());
+    }
+
+    private static CompleteCloneSourceEntry? SourceEntryOrNull(ActionEntryLocation? entry)
+    {
+        return entry == null ? null : SourceEntry(entry);
+    }
+
+    private static string Text(JsonNode? node)
+    {
+        return node is JsonValue value && value.TryGetValue(out string? text)
+            ? text ?? string.Empty
+            : string.Empty;
+    }
+
+    private static int Integer(JsonNode? node, int fallback)
+    {
+        return node is JsonValue value && value.TryGetValue(out int number)
+            ? number
+            : fallback;
+    }
+
+    private static bool Boolean(JsonNode? node, bool fallback)
+    {
+        return node is JsonValue value && value.TryGetValue(out bool flag)
+            ? flag
+            : fallback;
+    }
+
+    private static bool HasCompleteCloneAssetPaths(
+        ActionEntryLocation? costume,
+        ActionEntryLocation? ui,
+        ActionEntryLocation? audio)
+    {
+        if (costume == null || ui == null || audio == null)
+        {
+            return false;
+        }
+        JsonNode?[] required =
+        {
+            costume.Value["IconPath"],
+            costume.Value["BPCHRPath"],
+            ui.Value["FaceChip1P"],
+            ui.Value["FaceChip2P"],
+            ui.Value["FaceChipCharacterSelect1P"],
+            ui.Value["FaceChipCharacterSelect2P"],
+            ui.Value["FaceChipTransformation"],
+            audio.Value["English"],
+            audio.Value["Japanese"],
+            audio.Value["SFX"]
+        };
+        return required.All(node => !string.IsNullOrWhiteSpace(Text(node)));
+    }
+
+    private void NotifyLoadedJsonChanged()
+    {
+        OnPropertyChanged(nameof(HasLoadedJsonSource));
+        OnPropertyChanged(nameof(CanImportLoadedClone));
+        OnPropertyChanged(nameof(CanImportLoadedConnections));
+        OnPropertyChanged(nameof(LoadedJsonSummary));
+        OnPropertyChanged(nameof(LoadedJsonSourceLabel));
+        ((RelayCommand)ImportLoadedCloneCommand).NotifyCanExecuteChanged();
+        ((RelayCommand)ImportLoadedConnectionsCommand).NotifyCanExecuteChanged();
     }
 
     private void RefreshChainJsonMatches()
@@ -2030,6 +2525,72 @@ public sealed class QuickBuildViewModel : INotifyPropertyChanged, IDisposable
         catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or FormatException)
         {
             Status = ex.Message;
+        }
+    }
+
+    public string CloneFaceChip1P
+    {
+        get => cloneFaceChip1P;
+        set
+        {
+            if (SetField(ref cloneFaceChip1P, value ?? string.Empty, nameof(CloneFaceChip1P)))
+            {
+                MarkDraftChanged();
+            }
+        }
+    }
+
+    public string CloneFaceChipCharacterSelect1P
+    {
+        get => cloneFaceChipCharacterSelect1P;
+        set
+        {
+            if (SetField(
+                    ref cloneFaceChipCharacterSelect1P,
+                    value ?? string.Empty,
+                    nameof(CloneFaceChipCharacterSelect1P)))
+            {
+                MarkDraftChanged();
+            }
+        }
+    }
+
+    public string CloneFaceChip2P
+    {
+        get => cloneFaceChip2P;
+        set
+        {
+            if (SetField(ref cloneFaceChip2P, value ?? string.Empty, nameof(CloneFaceChip2P)))
+            {
+                MarkDraftChanged();
+            }
+        }
+    }
+
+    public string CloneFaceChipCharacterSelect2P
+    {
+        get => cloneFaceChipCharacterSelect2P;
+        set
+        {
+            if (SetField(
+                    ref cloneFaceChipCharacterSelect2P,
+                    value ?? string.Empty,
+                    nameof(CloneFaceChipCharacterSelect2P)))
+            {
+                MarkDraftChanged();
+            }
+        }
+    }
+
+    public string CloneTransformationIcon
+    {
+        get => cloneTransformationIcon;
+        set
+        {
+            if (SetField(ref cloneTransformationIcon, value ?? string.Empty, nameof(CloneTransformationIcon)))
+            {
+                MarkDraftChanged();
+            }
         }
     }
 
@@ -2156,16 +2717,30 @@ public sealed class QuickBuildViewModel : INotifyPropertyChanged, IDisposable
 
     private void StartNewBuild()
     {
+        Graph.NewGraphCommand.Execute(null);
         session.ClearCompletedSections();
+        session.DetachSource();
         CompletedSectionLabels.Clear();
+        loadedJsonDocument = null;
+        loadedJsonPath = null;
+        loadedJsonDetection = null;
+        importedCloneSourceEntries = null;
+        preserveImportedCloneAssetPaths = false;
         preview = null;
         PreviewText = "Choose a workflow to begin a new combined JSON.";
         currentSectionCommitted = false;
         followOnTarget = null;
         ShowFollowOn = false;
+        ExportKind = QuickBuildExportKind.UnverumPackage;
+        ExportPackageName = "SparkForgeQuickBuild";
+        ExportJsonName = "SparkForgeQuickBuild.json";
+        UpdateExportDestination();
         SetGuidedStep(1);
         IsTaskLauncherVisible = true;
         Status = "New Quick Build session ready.";
+        NotifyLoadedJsonChanged();
+        OnPropertyChanged(nameof(CloneAssetDefaultsSummary));
+        OnPropertyChanged(nameof(RequiresManualCloneAssetPaths));
         NotifyBuildSessionChanged();
     }
 
@@ -2249,7 +2824,12 @@ public sealed class QuickBuildViewModel : INotifyPropertyChanged, IDisposable
             "PersonalizeSupport2" => PersonalizeSupport2Character,
             _ => PrimaryCharacter
         };
-        CharacterRecord characterRecord2 = picker.Pick(catalog, project.Settings, recentCharacters, current);
+        CharacterRecord characterRecord2 = picker.Pick(
+            catalog,
+            project.Settings,
+            recentCharacters,
+            current,
+            UpdateHiddenCharacterPreference);
         if ((object)characterRecord2 != null)
         {
             AddRecent(characterRecord2);
@@ -2295,10 +2875,126 @@ public sealed class QuickBuildViewModel : INotifyPropertyChanged, IDisposable
                     KaiokenAura = characterRecord2.Id;
                     break;
                 default:
+                    if (IsClone
+                        && !characterRecord2.Id.Equals(
+                            PrimaryCharacter?.Id,
+                            StringComparison.OrdinalIgnoreCase))
+                    {
+                        preserveImportedCloneAssetPaths = false;
+                        OnPropertyChanged(nameof(CloneAssetDefaultsSummary));
+                        OnPropertyChanged(nameof(RequiresManualCloneAssetPaths));
+                    }
                     PrimaryCharacter = characterRecord2;
                     break;
             }
         }
+    }
+
+    private void ChooseCloneFieldDonor(object? parameter)
+    {
+        if (parameter is not CloneCustomizationFieldViewModel field || !field.IsCharacterId)
+        {
+            return;
+        }
+        if (catalog == null)
+        {
+            Status = "The character catalog is still loading.";
+            return;
+        }
+        CharacterRecord? current = FindCharacter(field.Value);
+        CharacterRecord? selected = picker.Pick(
+            catalog,
+            project.Settings,
+            recentCharacters,
+            current,
+            UpdateHiddenCharacterPreference);
+        if (selected == null)
+        {
+            return;
+        }
+        AddRecent(selected);
+        field.UseCharacter(selected.Id);
+        Status = $"{field.Label} will use {selected.Name} ({selected.Id}).";
+    }
+
+    private void InitializeCloneCustomizationFields()
+    {
+        ActionSchema schema = ZeroSparkActionSchemas.FindByJsonName("CustomizeCharacter")
+            ?? throw new InvalidOperationException("The CustomizeCharacter schema is unavailable.");
+        HashSet<string> moveFields = new(StringComparer.Ordinal)
+        {
+            "Blast1", "GetBlast2ForBlast1", "GetUltimateForBlast1",
+            "Blast2", "GetBlast1ForBlast2", "GetUltimateForBlast2",
+            "Skill1", "GetSkill2ForSkill1", "Skill2", "GetSkill1ForSkill2", "Ultimate"
+        };
+        HashSet<string> animationFields = new(StringComparer.Ordinal)
+        {
+            "IntroAnimation", "IdleMovement", "ChargeAnimation", "Throw", "WinAnimation",
+            "SquareCombo", "KiBlastAnimation", "HoldSquareAttack", "FollowUpAttack", "CameraData"
+        };
+        foreach (ActionFieldSchema fieldSchema in schema.Fields.Where(field => field.JsonName != "TargetCharacterID"))
+        {
+            string category = moveFields.Contains(fieldSchema.JsonName)
+                ? "Moves"
+                : animationFields.Contains(fieldSchema.JsonName) ? "Animations and behavior" : "Aura, stats, and flags";
+            CloneCustomizationFieldViewModel field = new(fieldSchema, category);
+            field.PropertyChanged += (_, _) =>
+            {
+                OnPropertyChanged(nameof(CloneSelectedFieldCount));
+                OnPropertyChanged(nameof(CloneModeSummary));
+                MarkDraftChanged();
+            };
+            if (fieldSchema.JsonName == "IntroAnimation")
+            {
+                cloneIntroAnimationField = field;
+            }
+            else if (category == "Moves")
+            {
+                CloneMoveFields.Add(field);
+            }
+            else if (category == "Animations and behavior")
+            {
+                CloneAnimationFields.Add(field);
+            }
+            else
+            {
+                CloneAuraDataFields.Add(field);
+            }
+        }
+        LinkCloneInlineOption(CloneMoveFields, "Blast1", "GetBlast2ForBlast1");
+        LinkCloneInlineOption(CloneMoveFields, "Blast1", "GetUltimateForBlast1");
+        LinkCloneInlineOption(CloneMoveFields, "Blast2", "GetBlast1ForBlast2");
+        LinkCloneInlineOption(CloneMoveFields, "Blast2", "GetUltimateForBlast2");
+        LinkCloneInlineOption(CloneMoveFields, "Skill1", "GetSkill2ForSkill1");
+        LinkCloneInlineOption(CloneMoveFields, "Skill2", "GetSkill1ForSkill2");
+        LinkCloneInlineOption(CloneAuraDataFields, "KaiokenAura", "GetBaseAuraForKaiokenAura");
+    }
+
+    private IEnumerable<CloneCustomizationFieldViewModel> AllCloneCustomizationFields()
+    {
+        IEnumerable<CloneCustomizationFieldViewModel> visibleFields = CloneAnimationFields
+            .Concat(CloneMoveFields)
+            .Concat(CloneAuraDataFields);
+        if (cloneIntroAnimationField != null)
+        {
+            visibleFields = new[] { cloneIntroAnimationField }.Concat(visibleFields);
+        }
+        return visibleFields.SelectMany(field => new[] { field }.Concat(field.InlineOptions));
+    }
+
+    private static void LinkCloneInlineOption(
+        ObservableCollection<CloneCustomizationFieldViewModel> fields,
+        string parentJsonName,
+        string optionJsonName)
+    {
+        CloneCustomizationFieldViewModel? parent = fields.FirstOrDefault(field => field.JsonName == parentJsonName);
+        CloneCustomizationFieldViewModel? option = fields.FirstOrDefault(field => field.JsonName == optionJsonName);
+        if (parent == null || option == null)
+        {
+            return;
+        }
+        fields.Remove(option);
+        parent.AddInlineOption(option);
     }
 
     private void UpdateCardRoles(QuickBuildTask task)
@@ -2341,7 +3037,11 @@ public sealed class QuickBuildViewModel : INotifyPropertyChanged, IDisposable
         {
             return null;
         }
-        CharacterRecord characterRecord = picker.Pick(catalog, project.Settings, recentCharacters);
+        CharacterRecord characterRecord = picker.Pick(
+            catalog,
+            project.Settings,
+            recentCharacters,
+            hiddenPreferenceChanged: UpdateHiddenCharacterPreference);
         if ((object)characterRecord != null)
         {
             AddRecent(characterRecord);
@@ -2389,11 +3089,48 @@ public sealed class QuickBuildViewModel : INotifyPropertyChanged, IDisposable
             throw new InvalidOperationException($"SlotNumber {Slot} is invalid or unsupported. Choose 0–3, or use Advanced mode and explicitly confirm the experimental value.");
         }
         CharacterRecord characterRecord = RequiredCharacter(PrimaryCharacter, "target/source character");
+        if (selectedTask.Task == QuickBuildTask.CompleteClone
+            && RequiresManualCloneAssetPaths)
+        {
+            ValidateManualCloneAssetPaths();
+        }
+        bool useOfficialCloneAssetDefaults =
+            !preserveImportedCloneAssetPaths
+            && UsesOfficialCloneAssetDefaults(characterRecord);
         string text = Required(GroupName, "Group name");
         string text2 = (string.IsNullOrWhiteSpace(EntryName) ? selectedTask.Name : EntryName);
         return selectedTask.Task switch
         {
-            QuickBuildTask.CompleteClone => builders.BuildCompleteClone(new CompleteCloneRequest(text, Required(NewCharacterId, "New character ID"), characterRecord.Id, DisplayName, FormName, Dp, CloneCostumes, CloneItems, IconPath, CostumePath, null, null, null, AudioEnglish, AudioJapanese, AudioSfx)),
+            QuickBuildTask.CompleteClone => builders.BuildCompleteClone(new CompleteCloneRequest(
+                text,
+                Required(NewCharacterId, "New character ID"),
+                characterRecord.Id,
+                DisplayName,
+                FormName,
+                Dp,
+                CloneCostumes,
+                CloneItems,
+                useOfficialCloneAssetDefaults ? null : IconPath,
+                useOfficialCloneAssetDefaults ? null : CostumePath,
+                useOfficialCloneAssetDefaults ? null : CloneFaceChip1P,
+                useOfficialCloneAssetDefaults ? null : CloneFaceChip2P,
+                useOfficialCloneAssetDefaults ? null : CloneTransformationIcon,
+                useOfficialCloneAssetDefaults ? null : AudioEnglish,
+                useOfficialCloneAssetDefaults ? null : AudioJapanese,
+                useOfficialCloneAssetDefaults ? null : AudioSfx,
+                CloneWholeCharacter,
+                AllCloneCustomizationFields()
+                    .Where(field => field.IsIncluded)
+                    .ToDictionary(field => field.JsonName, field => field.ToJsonNode(), StringComparer.Ordinal),
+                UseOfficialAssetDefaults: useOfficialCloneAssetDefaults,
+                FaceChipCharacterSelect1P: useOfficialCloneAssetDefaults
+                    ? null
+                    : CloneFaceChipCharacterSelect1P,
+                FaceChipCharacterSelect2P: useOfficialCloneAssetDefaults
+                    ? null
+                    : CloneFaceChipCharacterSelect2P,
+                CharacterSelectAnimation: CharacterSelectAnimationDonor?.Id,
+                SourceEntries: importedCloneSourceEntries)),
             QuickBuildTask.RenameIdentity => Build("CreateCharacter", text, "CreateCharacter(" + text2 + ")", new Dictionary<string, JsonNode>
             {
                 ["NewCharacterID"] = characterRecord.Id,
@@ -2499,6 +3236,21 @@ public sealed class QuickBuildViewModel : INotifyPropertyChanged, IDisposable
         {
             fields[name] = donor.Id;
         }
+    }
+
+    private void UpdateHiddenCharacterPreference(bool showHidden)
+    {
+        if (project.Settings.ShowHiddenCharacters == showHidden)
+        {
+            return;
+        }
+        project.UpdateSettings(project.Settings with
+        {
+            ShowHiddenCharacters = showHidden
+        });
+        Status = showHidden
+            ? "CSS hidden characters are visible. This preference will be remembered."
+            : "CSS hidden characters are filtered out; normal CSS mod characters remain visible. This preference will be remembered.";
     }
 
     private static void AddMoveSubstitution(Dictionary<string, JsonNode?> fields, string name, bool enabled, CharacterRecord? donor, string missingDonorMessage)
@@ -2630,6 +3382,39 @@ public sealed class QuickBuildViewModel : INotifyPropertyChanged, IDisposable
         return new ActionBuildRequest(action, group, entry, fields);
     }
 
+    private static bool UsesOfficialCloneAssetDefaults(CharacterRecord? character)
+    {
+        return character?.RosterKind is CharacterRosterKind.Vanilla or CharacterRosterKind.Dlc;
+    }
+
+    private void ValidateManualCloneAssetPaths()
+    {
+        (string Label, string Value)[] requiredPaths =
+        {
+            ("costume item icon", IconPath),
+            ("BPCHR model", CostumePath),
+            ("1P face chip", CloneFaceChip1P),
+            ("1P character-select portrait", CloneFaceChipCharacterSelect1P),
+            ("2P face chip", CloneFaceChip2P),
+            ("2P character-select portrait", CloneFaceChipCharacterSelect2P),
+            ("transformation icon", CloneTransformationIcon),
+            ("English audio", AudioEnglish),
+            ("Japanese audio", AudioJapanese),
+            ("sound-effects audio", AudioSfx)
+        };
+        string[] missing = requiredPaths
+            .Where(item => string.IsNullOrWhiteSpace(item.Value))
+            .Select(item => item.Label)
+            .ToArray();
+        if (missing.Length > 0)
+        {
+            throw new InvalidOperationException(
+                "A mod-character clone needs manual asset paths. Missing: "
+                + string.Join(", ", missing)
+                + ".");
+        }
+    }
+
     private int EffectiveSlot()
     {
         return Slot;
@@ -2754,7 +3539,13 @@ public sealed class QuickBuildViewModel : INotifyPropertyChanged, IDisposable
 
     private QuickBuildExportRequest ExportRequest(bool confirmLive)
     {
-        return new QuickBuildExportRequest(ExportKind, Required(ExportDestination, "Export destination"), Required(ExportPackageName, "Package name"), Required(ExportJsonName, "JSON filename"), project.Settings, RegisterDirectJson, confirmLive);
+        string jsonName = Required(ExportJsonName, "JSON filename");
+        string packageName = ExportKind == QuickBuildExportKind.UnverumPackage
+            ? Required(ExportPackageName, "Package name")
+            : (string.IsNullOrWhiteSpace(ExportPackageName)
+                ? Path.GetFileNameWithoutExtension(jsonName)
+                : ExportPackageName);
+        return new QuickBuildExportRequest(ExportKind, Required(ExportDestination, "Export destination"), packageName, jsonName, project.Settings, RegisterDirectJson, confirmLive);
     }
 
     private bool EnsureCurrentPreview()
@@ -2776,6 +3567,11 @@ public sealed class QuickBuildViewModel : INotifyPropertyChanged, IDisposable
         if (text != null)
         {
             ExportDestination = text;
+            if (ExportKind == QuickBuildExportKind.ExistingJson)
+            {
+                ExportJsonName = Path.GetFileName(text);
+                ExportPackageName = Path.GetFileNameWithoutExtension(text);
+            }
         }
     }
 
@@ -2894,6 +3690,7 @@ public sealed class QuickBuildViewModel : INotifyPropertyChanged, IDisposable
                 !item.IsRemoved &&
                 item.Id != edge.Id &&
                 item.SourceNodeId.Equals(edge.SourceNodeId, StringComparison.OrdinalIgnoreCase) &&
+                string.Equals(item.SupportCharacterId, edge.SupportCharacterId, StringComparison.OrdinalIgnoreCase) &&
                 item.Slot is >= 0 and <= 3)
             .Select(item => (item.Panel, item.Slot))
             .ToHashSet();
@@ -2909,6 +3706,10 @@ public sealed class QuickBuildViewModel : INotifyPropertyChanged, IDisposable
         SlotCoordinate[] alternatives = (from panel in Enumerable.Range(0, 3)
                                          from slot in Enumerable.Range(0, 4)
                                          where !draftOccupancy.Contains((panel, slot)) && !indexedOccupancy.Contains((panel, slot))
+                                         orderby panel == edge.Panel ? 0 : 1,
+                                             (slot - (edge.Slot is >= 0 and <= 3 ? edge.Slot : 0) + 4) % 4,
+                                             Math.Abs(panel - edge.Panel),
+                                             panel
                                          select new SlotCoordinate(panel, slot)).ToArray();
         SlotCoordinate? recommendation = alternatives.FirstOrDefault(item => item.Panel == edge.Panel) ?? alternatives.FirstOrDefault();
         string message = $"Conflict: another draft route from {edge.SourceNodeId} already uses Panel {edge.Panel} / Slot {edge.Slot}. " +
@@ -2932,16 +3733,7 @@ public sealed class QuickBuildViewModel : INotifyPropertyChanged, IDisposable
         {
             return index;
         }
-        TransformationReference[] filtered = index.Transformations
-            .Where(item =>
-                !item.Path.Equals(edge.OriginalPath, StringComparison.OrdinalIgnoreCase)
-                || !string.Equals(item.GroupName, edge.OriginalGroupName, StringComparison.Ordinal)
-                || !string.Equals(item.EntryName, edge.OriginalEntryName, StringComparison.Ordinal))
-            .ToArray();
-        return index with
-        {
-            Transformations = filtered
-        };
+        return JsonReferenceIndexFilters.ExcludingImportedRouteAndExactMirrors(index, edge);
     }
 
     private void UseGraphRecommendation(object? parameter)
@@ -2960,6 +3752,7 @@ public sealed class QuickBuildViewModel : INotifyPropertyChanged, IDisposable
                 transformationGraphEdge.Panel = recommended.Panel;
                 transformationGraphEdge.Slot = recommended.Slot;
                 transformationGraphEdge.IsDirty = true;
+                transformationGraphEdge.ConflictOverrideApproved = false;
                 Status = $"Applied edge recommendation: Panel {transformationGraphEdge.Panel} / Slot {transformationGraphEdge.Slot}.";
                 Graph.NotifySelectedEdgeChanged();
                 RefreshSelectedGraphRouteGuidance();
@@ -3186,10 +3979,25 @@ public sealed class QuickBuildViewModel : INotifyPropertyChanged, IDisposable
 
     private void RememberAuraKey(string? value)
     {
-        if (!string.IsNullOrWhiteSpace(value) && !AuraKeyChoices.Any((string item) => item.Equals(value, StringComparison.Ordinal)))
+        if (!string.IsNullOrWhiteSpace(value) && !AuraKeyChoices.Any(item => item.Value.Equals(value, StringComparison.Ordinal)))
         {
-            AuraKeyChoices.Add(value);
+            AuraKeyChoices.Add(
+                new KnownTextChoice(
+                    value,
+                    $"Previously used · {value}",
+                    "Preserved from the current document or session; this key is not in the built-in reference list."));
         }
+    }
+
+    private static string DescribeAuraKey(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return "The field will be omitted.";
+        }
+
+        return KnownAuraKeys.Find(value)?.Description
+            ?? "This preserved key is not in the built-in reference list; verify it in game.";
     }
 
     private void SyncSession()

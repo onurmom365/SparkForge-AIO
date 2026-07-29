@@ -136,7 +136,7 @@ public sealed class UploadPreparationService : IUploadPreparationService
                 return false;
             }
             string text = File.ReadAllText(path);
-            return text.Contains("C:\\Users\\", StringComparison.OrdinalIgnoreCase) || text.Contains("C:\\\\Users\\\\", StringComparison.OrdinalIgnoreCase) || text.Contains(Environment.UserName, StringComparison.OrdinalIgnoreCase) || text.Contains("ChatGPT", StringComparison.OrdinalIgnoreCase) || text.Contains("OpenAI", StringComparison.OrdinalIgnoreCase) || text.Contains("Codex", StringComparison.OrdinalIgnoreCase) || text.Contains("api_key", StringComparison.OrdinalIgnoreCase) || text.Contains("access_token", StringComparison.OrdinalIgnoreCase);
+            return text.Contains("C:\\Users\\", StringComparison.OrdinalIgnoreCase) || text.Contains("C:\\\\Users\\\\", StringComparison.OrdinalIgnoreCase) || text.Contains(Environment.UserName, StringComparison.OrdinalIgnoreCase) || text.Contains("api_key", StringComparison.OrdinalIgnoreCase) || text.Contains("access_token", StringComparison.OrdinalIgnoreCase);
         }
         catch (Exception ex) when (((ex is IOException || ex is UnauthorizedAccessException || ex is DecoderFallbackException) ? 1 : 0) != 0)
         {

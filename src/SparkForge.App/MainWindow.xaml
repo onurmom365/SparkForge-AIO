@@ -31,6 +31,7 @@
         <WrapPanel DockPanel.Dock="Right">
           <Button Content="Create Mod Package" Command="{Binding Project.CreatePackageCommand}" />
           <Button Content="Open JSON" Command="{Binding Project.OpenCommand}" />
+          <Button Content="Edit loaded JSON" ToolTip="Detect the loaded recipe and continue it in a guided, in-memory Quick Build editor." Command="{Binding EditLoadedJsonCommand}" />
           <Button Content="Save" Command="{Binding Project.SaveCommand}" />
         </WrapPanel>
         <StackPanel>
@@ -49,6 +50,7 @@
             <WrapPanel Margin="0,8,0,12">
               <Button Content="Create Mod Package" Command="{Binding Project.CreatePackageCommand}" />
               <Button Content="Open JSON" Command="{Binding Project.OpenCommand}" />
+              <Button Content="Edit loaded JSON" ToolTip="Automatically detect a clone, transformation, fusion, or mixed recipe and continue it without writing to disk." Command="{Binding EditLoadedJsonCommand}" />
               <Button Content="Refresh Readiness" Command="{Binding RefreshReadinessCommand}" />
             </WrapPanel>
             <GroupBox Header="First-time setup (recommended)">
@@ -113,11 +115,38 @@
           <DockPanel>
             <StackPanel DockPanel.Dock="Top">
               <TextBlock Style="{DynamicResource PageTitleStyle}" Text="Character catalog" />
-              <TextBox Margin="0,8,0,4" AutomationProperties.Name="Search characters by name or exact ID" Text="{Binding CharacterSearchText, UpdateSourceTrigger=PropertyChanged}" />
-              <ComboBox Margin="0,0,0,4"
-                        AutomationProperties.Name="Sort character catalog"
-                        ItemsSource="{Binding CharacterSortChoices}"
-                        SelectedItem="{Binding SelectedCharacterSort}" />
+              <Grid Margin="0,8,0,4">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBox AutomationProperties.Name="Search characters by name or exact ID" Text="{Binding CharacterSearchText, UpdateSourceTrigger=PropertyChanged}" />
+                <Button Grid.Column="1"
+                        MinWidth="34"
+                        Padding="7,3"
+                        Content="×"
+                        ToolTip="Clear character search"
+                        Command="{Binding ClearCharacterSearchCommand}" />
+              </Grid>
+              <Grid Margin="0,0,0,4">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <ComboBox AutomationProperties.Name="Sort character catalog by field"
+                          ItemsSource="{Binding CharacterSortFields}"
+                          SelectedItem="{Binding SelectedCharacterSortField}" />
+                <Button Grid.Column="1"
+                        MinWidth="42"
+                        FontSize="17"
+                        Content="{Binding CharacterSortDirectionGlyph}"
+                        ToolTip="{Binding CharacterSortDirectionLabel, StringFormat=Sort {0}}"
+                        Command="{Binding ToggleCharacterSortDirectionCommand}" />
+              </Grid>
+              <CheckBox Margin="3,2,3,5"
+                        Content="Show CSS hidden characters"
+                        ToolTip="Off by default. Normal mod characters from the configured CSS catalog remain visible."
+                        IsChecked="{Binding ShowHiddenCharacters}" />
               <Button Content="Refresh configured sources" Command="{Binding RefreshCatalogCommand}" />
               <Expander Margin="0,4" Header="Manual / custom ID">
                 <StackPanel>
@@ -219,7 +248,7 @@
                     </ListView.View>
                   </ListView>
                   <Button HorizontalAlignment="Left"
-                          Content="Open selected transformation in Chain Wizard"
+                          Content="{Binding AssociatedOpenActionLabel}"
                           ToolTip="Loads the complete source JSON into memory. It does not edit the file; unrelated entries remain preserved."
                           Command="{Binding OpenAssociatedInChainCommand}" />
                 </StackPanel>
@@ -238,6 +267,7 @@
             <TextBlock Style="{DynamicResource PageIntroStyle}" Text="Open or inspect an existing JSON, manage the current package, save verified copies, recover backups, inspect mirrors, and prepare uploads. Quick Build does not require this area." />
             <WrapPanel Margin="0,6">
               <Button Content="Open JSON" Command="{Binding Project.OpenCommand}" />
+              <Button Content="Edit in Quick Build" ToolTip="Open the loaded document in the matching guided editor. The source remains unchanged until explicit export." Command="{Binding EditLoadedJsonCommand}" />
               <Button Content="Save" Command="{Binding Project.SaveCommand}" />
               <Button Content="Save As" Command="{Binding Project.SaveAsCommand}" />
               <Button Content="Reload" Command="{Binding Project.ReloadCommand}" />
@@ -356,53 +386,300 @@
               <TextBox Width="520" ToolTip="Explicit private diagnostic-report destination; the report can contain local paths" Text="{Binding DiagnosticReportPath}" />
               <Button Content="Export diagnostic report" Command="{Binding ExportDiagnosticsCommand}" />
             </WrapPanel>
+            <TextBlock Margin="0,8,0,0" Foreground="{DynamicResource SparkMutedBrush}" Text="{Binding DiagnosticSummary}" TextWrapping="Wrap" />
             <TabControl Margin="0,10,0,0">
               <TabItem Header="Conflicts">
-                <ListView ItemsSource="{Binding Conflicts}">
-                  <ListView.View>
-                    <GridView>
-                      <GridViewColumn Header="Severity" Width="80" DisplayMemberBinding="{Binding Severity}" />
-                      <GridViewColumn Header="Finding" Width="600" DisplayMemberBinding="{Binding Message}" />
-                      <GridViewColumn Header="Entry" Width="240" DisplayMemberBinding="{Binding EntryName}" />
-                    </GridView>
-                  </ListView.View>
-                </ListView>
+                <Grid Margin="6">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="5*" MinWidth="360" />
+                    <ColumnDefinition Width="8" />
+                    <ColumnDefinition Width="4*" MinWidth="330" />
+                  </Grid.ColumnDefinitions>
+                  <Grid>
+                    <Grid.RowDefinitions>
+                      <RowDefinition Height="Auto" />
+                      <RowDefinition Height="Auto" />
+                      <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <TextBlock Margin="4,0,4,5" FontSize="18" FontWeight="SemiBold" Text="Characters with slot conflicts" />
+                    <ListBox Grid.Row="1"
+                             MaxHeight="230"
+                             AutomationProperties.Name="Conflict groups by character ID"
+                             ItemsSource="{Binding ConflictGroups}"
+                             SelectedItem="{Binding SelectedConflictGroup}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                          <Grid Margin="5">
+                            <Grid.ColumnDefinitions>
+                              <ColumnDefinition Width="58" />
+                              <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Border Width="52" Height="60" Background="{DynamicResource SparkSubtleBrush}" CornerRadius="4">
+                              <Grid>
+                                <Image Stretch="Uniform" Source="{Binding PortraitPath}" />
+                                <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="17" FontWeight="Bold" Text="{Binding FallbackInitials}">
+                                  <FrameworkElement.Style>
+                                    <Style TargetType="{x:Type TextBlock}">
+                                      <Setter Property="Visibility" Value="Collapsed" />
+                                      <Style.Triggers>
+                                        <DataTrigger Binding="{Binding PortraitPath}" Value="">
+                                          <Setter Property="Visibility" Value="Visible" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding PortraitPath}" Value="{x:Null}">
+                                          <Setter Property="Visibility" Value="Visible" />
+                                        </DataTrigger>
+                                      </Style.Triggers>
+                                    </Style>
+                                  </FrameworkElement.Style>
+                                </TextBlock>
+                              </Grid>
+                            </Border>
+                            <StackPanel Grid.Column="1" Margin="8,0,0,0" VerticalAlignment="Center">
+                              <TextBlock FontWeight="SemiBold" Text="{Binding CharacterName}" TextWrapping="Wrap" />
+                              <TextBlock FontFamily="Consolas" FontSize="11" Text="{Binding CharacterId}" />
+                              <TextBlock Margin="0,2,0,0" FontSize="11" Foreground="{DynamicResource SparkMutedBrush}" Text="{Binding Summary}" TextWrapping="Wrap" />
+                            </StackPanel>
+                          </Grid>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ListBox>
+                    <Grid Grid.Row="2" Margin="0,8,0,0">
+                      <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                      </Grid.RowDefinitions>
+                      <TextBlock Margin="4,0,4,4" FontWeight="SemiBold" Text="Why these routes conflict" />
+                      <ListBox Grid.Row="1"
+                               AutomationProperties.Name="Conflicts for selected character"
+                               ItemsSource="{Binding SelectedConflictGroup.Conflicts}"
+                               SelectedItem="{Binding SelectedConflict}">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate>
+                            <StackPanel Margin="6">
+                              <DockPanel>
+                                <TextBlock DockPanel.Dock="Right" Margin="10,0,0,0" FontWeight="SemiBold" Text="{Binding Severity}" />
+                                <TextBlock FontWeight="SemiBold" Text="{Binding Code}" />
+                              </DockPanel>
+                              <TextBlock Margin="0,3,0,0" Text="{Binding Message}" TextWrapping="Wrap" />
+                              <TextBlock Margin="0,3,0,0" Foreground="{DynamicResource SparkMutedBrush}" Text="{Binding FileSummary}" TextWrapping="Wrap" />
+                            </StackPanel>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ListBox>
+                    </Grid>
+                  </Grid>
+                  <GridSplitter Grid.Column="1" HorizontalAlignment="Stretch" Background="{DynamicResource SparkBorderBrush}" />
+                  <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="10,0,2,0">
+                      <TextBlock FontSize="19" FontWeight="SemiBold" Text="Review one-file repair" />
+                      <TextBlock Margin="0,4,0,0" Text="{Binding SelectedConflict.Message}" TextWrapping="Wrap" />
+                      <TextBlock Margin="0,4,0,0" Foreground="{DynamicResource SparkWarningBrush}" Text="{Binding SelectedConflict.SuggestedAction}" TextWrapping="Wrap" />
+                      <TextBlock Margin="0,10,0,3" FontWeight="SemiBold" Text="File to inspect" />
+                      <ComboBox DisplayMemberPath="Label" ItemsSource="{Binding ConflictFiles}" SelectedItem="{Binding SelectedConflictFile}" />
+                      <TextBlock Margin="0,10,0,3" FontWeight="SemiBold" Text="Exact proposed change" />
+                      <Border Padding="9" Background="{DynamicResource SparkSubtleBrush}" CornerRadius="5">
+                        <TextBlock FontFamily="Consolas" Text="{Binding ConflictRepairPreviewText}" TextWrapping="Wrap" />
+                      </Border>
+                      <Button HorizontalAlignment="Left"
+                              Margin="0,8,0,0"
+                              Content="Preview safe fix"
+                              Command="{Binding PreviewConflictRepairCommand}" />
+                      <CheckBox Margin="0,8,0,0"
+                                Content="I approve this one-file change"
+                                IsChecked="{Binding ConfirmConflictRepair}" />
+                      <Button HorizontalAlignment="Left"
+                              Padding="16,8"
+                              Content="Write selected file with backup"
+                              Command="{Binding ApplyConflictRepairCommand}" />
+                      <Separator Margin="0,10" />
+                      <TextBlock FontWeight="SemiBold" Text="Recovery" />
+                      <TextBlock Margin="0,3,0,0" Foreground="{DynamicResource SparkMutedBrush}" Text="{Binding LastConflictBackupLabel}" TextWrapping="Wrap" />
+                      <Button HorizontalAlignment="Left"
+                              Content="Restore last conflict backup"
+                              ToolTip="Restoring creates another safety backup before replacing the file."
+                              Command="{Binding RestoreConflictBackupCommand}" />
+                      <TextBlock Margin="0,8,0,0" FontWeight="SemiBold" Text="{Binding ConflictRepairStatus}" TextWrapping="Wrap" />
+                    </StackPanel>
+                  </ScrollViewer>
+                </Grid>
               </TabItem>
               <TabItem Header="Duplicates">
-                <StackPanel>
-                  <WrapPanel>
-                    <Button Content="Preview exact active-file removal" Command="{Binding PreviewDuplicateRemovalCommand}" />
-                    <Button Content="Apply preview to memory" Command="{Binding ApplyMaintenanceCommand}" />
-                  </WrapPanel>
-                  <TextBlock Margin="6" TextWrapping="Wrap" Text="{Binding MaintenanceStatus}" />
-                  <ListBox ItemsSource="{Binding Duplicates}" SelectedItem="{Binding SelectedDuplicate}">
-                    <ItemsControl.ItemTemplate>
-                      <DataTemplate>
-                        <StackPanel Margin="6">
-                          <TextBlock FontWeight="SemiBold" Text="{Binding Confidence}" />
-                          <TextBlock TextWrapping="Wrap" Text="{Binding Reason}" />
-                        </StackPanel>
-                      </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                  </ListBox>
-                </StackPanel>
+                <Grid Margin="8">
+                  <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                  </Grid.RowDefinitions>
+                  <Border Padding="12" Background="{DynamicResource SparkSubtleBrush}" CornerRadius="6">
+                    <StackPanel>
+                      <TextBlock FontSize="18" FontWeight="SemiBold" Text="Repeated JSON actions" />
+                      <TextBlock Margin="0,3,0,0"
+                                 Foreground="{DynamicResource SparkMutedBrush}"
+                                 Text="This view finds actions with the same meaning after harmless formatting and Direct/Unverum mirrors are collapsed. A same-file duplicate may be previewed for removal from an open working copy; cross-file matches remain inspect-only."
+                                 TextWrapping="Wrap" />
+                    </StackPanel>
+                  </Border>
+                  <Grid Grid.Row="1" Margin="0,8,0,0">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="5*" MinWidth="380" />
+                      <ColumnDefinition Width="8" />
+                      <ColumnDefinition Width="4*" MinWidth="330" />
+                    </Grid.ColumnDefinitions>
+                    <ListBox AutomationProperties.Name="Semantic duplicate groups"
+                             ItemsSource="{Binding Duplicates}"
+                             SelectedItem="{Binding SelectedDuplicate}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                          <Border Margin="3" Padding="9" BorderBrush="{DynamicResource SparkBorderBrush}" BorderThickness="0,0,0,1">
+                            <StackPanel>
+                              <DockPanel>
+                                <Border DockPanel.Dock="Right" Padding="7,2" Background="{DynamicResource SparkSubtleBrush}" CornerRadius="10">
+                                  <TextBlock FontSize="11" FontWeight="SemiBold" Text="{Binding Confidence}" />
+                                </Border>
+                                <TextBlock FontWeight="SemiBold" Text="{Binding FileCount, StringFormat={}{0} file(s)}" />
+                              </DockPanel>
+                              <TextBlock Margin="0,4,0,0" TextWrapping="Wrap" Text="{Binding Reason}" />
+                              <TextBlock Margin="0,3,0,0" Foreground="{DynamicResource SparkMutedBrush}" Text="{Binding FileSummary}" TextWrapping="Wrap" />
+                            </StackPanel>
+                          </Border>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ListBox>
+                    <GridSplitter Grid.Column="1" HorizontalAlignment="Stretch" Background="{DynamicResource SparkBorderBrush}" />
+                    <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto">
+                      <StackPanel Margin="12,0,2,0">
+                        <TextBlock FontSize="19" FontWeight="SemiBold" Text="Why it was flagged" />
+                        <TextBlock Margin="0,5,0,0" FontWeight="SemiBold" Text="{Binding SelectedDuplicate.Confidence}" />
+                        <TextBlock Margin="0,4,0,0" Text="{Binding SelectedDuplicate.Reason}" TextWrapping="Wrap" />
+                        <TextBlock Margin="0,12,0,4" FontWeight="SemiBold" Text="Matching entries" />
+                        <ItemsControl ItemsSource="{Binding SelectedDuplicate.References}">
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                              <Border Margin="0,0,0,5" Padding="8" Background="{DynamicResource SparkSubtleBrush}" CornerRadius="4">
+                                <StackPanel>
+                                  <TextBlock FontWeight="SemiBold" Text="{Binding FileName}" TextWrapping="Wrap" />
+                                  <TextBlock FontFamily="Consolas" FontSize="11" Text="{Binding EntryName}" TextWrapping="Wrap" />
+                                  <TextBlock FontSize="11" Foreground="{DynamicResource SparkMutedBrush}">
+                                    <Run Text="{Binding SourceBucket, Mode=OneWay}" />
+                                    <Run Text=" · " />
+                                    <Run Text="{Binding Role, Mode=OneWay}" />
+                                  </TextBlock>
+                                </StackPanel>
+                              </Border>
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <Separator Margin="0,9" />
+                        <TextBlock FontWeight="SemiBold" Text="Safe action" />
+                        <TextBlock Margin="0,3,0,7"
+                                   Foreground="{DynamicResource SparkMutedBrush}"
+                                   Text="Open the JSON you intend to edit first. Preview removes only the selected exact duplicate from that in-memory working copy; Apply does not write to disk."
+                                   TextWrapping="Wrap" />
+                        <WrapPanel>
+                          <Button Content="Preview active-file removal" Command="{Binding PreviewDuplicateRemovalCommand}" />
+                          <Button Content="Apply preview to memory" Command="{Binding ApplyMaintenanceCommand}" />
+                        </WrapPanel>
+                        <Border Margin="0,8,0,0" Padding="9" Background="{DynamicResource SparkSubtleBrush}" CornerRadius="4">
+                          <TextBlock FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding MaintenanceStatus}" />
+                        </Border>
+                      </StackPanel>
+                    </ScrollViewer>
+                  </Grid>
+                </Grid>
               </TabItem>
               <TabItem Header="Transform Map">
-                <ListView ItemsSource="{Binding TransformMap}">
-                  <ListView.View>
-                    <GridView>
-                      <GridViewColumn Header="Target" Width="150" DisplayMemberBinding="{Binding TargetCharacterId}" />
-                      <GridViewColumn Header="Result" Width="150" DisplayMemberBinding="{Binding ResultingCharacterId}" />
-                      <GridViewColumn Header="Support" Width="150" DisplayMemberBinding="{Binding SupportCharacterId}" />
-                      <GridViewColumn Header="Panel" Width="70" DisplayMemberBinding="{Binding Panel}" />
-                      <GridViewColumn Header="Slot" Width="70" DisplayMemberBinding="{Binding Slot}" />
-                      <GridViewColumn Header="Blast" Width="70" DisplayMemberBinding="{Binding BlastCost}" />
-                      <GridViewColumn Header="HP" Width="90" DisplayMemberBinding="{Binding HpRecovery}" />
-                      <GridViewColumn Header="Class" Width="190" DisplayMemberBinding="{Binding Classification}" />
-                      <GridViewColumn Header="Entry" Width="270" DisplayMemberBinding="{Binding EntryName}" />
-                    </GridView>
-                  </ListView.View>
-                </ListView>
+                <Grid Margin="8">
+                  <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                  </Grid.RowDefinitions>
+                  <Border Padding="12" Background="{DynamicResource SparkSubtleBrush}" CornerRadius="6">
+                    <StackPanel>
+                      <TextBlock FontSize="18" FontWeight="SemiBold" Text="Where the selected character transforms or fuses" />
+                      <TextBlock Margin="0,3,0,0"
+                                 Foreground="{DynamicResource SparkMutedBrush}"
+                                 Text="{Binding TransformMapSummary}"
+                                 TextWrapping="Wrap" />
+                    </StackPanel>
+                  </Border>
+                  <Grid Grid.Row="1" Margin="0,8,0,0">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="5*" MinWidth="400" />
+                      <ColumnDefinition Width="8" />
+                      <ColumnDefinition Width="4*" MinWidth="330" />
+                    </Grid.ColumnDefinitions>
+                    <ListBox AutomationProperties.Name="Transformation route map"
+                             ItemsSource="{Binding TransformMap}"
+                             SelectedItem="{Binding SelectedTransformationReference}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                          <Border Margin="3" Padding="9" BorderBrush="{DynamicResource SparkBorderBrush}" BorderThickness="0,0,0,1">
+                            <Grid>
+                              <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                              </Grid.ColumnDefinitions>
+                              <StackPanel>
+                                <TextBlock FontWeight="SemiBold" Text="{Binding RouteLabel}" TextWrapping="Wrap" />
+                                <TextBlock Margin="0,3,0,0" Foreground="{DynamicResource SparkMutedBrush}" Text="{Binding FileName}" TextWrapping="Wrap" />
+                                <TextBlock FontSize="11" Foreground="{DynamicResource SparkMutedBrush}" Text="{Binding DirectionLabel}" />
+                              </StackPanel>
+                              <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
+                                <TextBlock HorizontalAlignment="Right" FontWeight="SemiBold" Text="{Binding CoordinateLabel}" />
+                                <TextBlock HorizontalAlignment="Right" FontSize="11" Foreground="{DynamicResource SparkMutedBrush}" Text="{Binding Classification}" />
+                              </StackPanel>
+                            </Grid>
+                          </Border>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ListBox>
+                    <GridSplitter Grid.Column="1" HorizontalAlignment="Stretch" Background="{DynamicResource SparkBorderBrush}" />
+                    <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto">
+                      <StackPanel Margin="12,0,2,0">
+                        <TextBlock FontSize="19" FontWeight="SemiBold" Text="Selected route" />
+                        <TextBlock Margin="0,5,0,0" FontSize="16" FontWeight="SemiBold" Text="{Binding SelectedTransformationReference.RouteLabel}" TextWrapping="Wrap" />
+                        <TextBlock Margin="0,3,0,0" Foreground="{DynamicResource SparkMutedBrush}" Text="{Binding SelectedTransformationReference.DirectionLabel}" />
+                        <UniformGrid Margin="0,10,0,0" Columns="2">
+                          <StackPanel Margin="0,0,8,8">
+                            <TextBlock FontWeight="SemiBold" Text="Menu position" />
+                            <TextBlock Text="{Binding SelectedTransformationReference.CoordinateLabel}" />
+                          </StackPanel>
+                          <StackPanel Margin="0,0,8,8">
+                            <TextBlock FontWeight="SemiBold" Text="Classification" />
+                            <TextBlock Text="{Binding SelectedTransformationReference.Classification}" TextWrapping="Wrap" />
+                          </StackPanel>
+                          <StackPanel Margin="0,0,8,8">
+                            <TextBlock FontWeight="SemiBold" Text="Blast cost" />
+                            <TextBlock Text="{Binding SelectedTransformationReference.BlastCost, TargetNullValue=Not specified}" />
+                          </StackPanel>
+                          <StackPanel Margin="0,0,8,8">
+                            <TextBlock FontWeight="SemiBold" Text="HP recovery" />
+                            <TextBlock Text="{Binding SelectedTransformationReference.HpRecovery, TargetNullValue=Not specified}" />
+                          </StackPanel>
+                          <StackPanel Margin="0,0,8,8">
+                            <TextBlock FontWeight="SemiBold" Text="Support / partner" />
+                            <TextBlock FontFamily="Consolas" Text="{Binding SelectedTransformationReference.SupportCharacterId, TargetNullValue=None}" TextWrapping="Wrap" />
+                          </StackPanel>
+                          <StackPanel Margin="0,0,8,8">
+                            <TextBlock FontWeight="SemiBold" Text="Animation" />
+                            <TextBlock Text="{Binding SelectedTransformationReference.AnimationSelection, TargetNullValue=Not specified}" />
+                          </StackPanel>
+                        </UniformGrid>
+                        <TextBlock Margin="0,8,0,3" FontWeight="SemiBold" Text="Source JSON" />
+                        <Border Padding="9" Background="{DynamicResource SparkSubtleBrush}" CornerRadius="4">
+                          <StackPanel>
+                            <TextBlock FontWeight="SemiBold" Text="{Binding SelectedTransformationReference.FileName}" TextWrapping="Wrap" />
+                            <TextBlock FontFamily="Consolas" FontSize="11" Text="{Binding SelectedTransformationReference.EntryName}" TextWrapping="Wrap" />
+                            <TextBlock Margin="0,3,0,0" FontSize="11" Foreground="{DynamicResource SparkMutedBrush}" Text="{Binding SelectedTransformationReference.Path}" TextWrapping="Wrap" />
+                          </StackPanel>
+                        </Border>
+                        <TextBlock Margin="0,10,0,0"
+                                   Foreground="{DynamicResource SparkMutedBrush}"
+                                   Text="Transform Map is read-only. Use the matching file from the Characters tab to open a safe in-memory working copy in the appropriate connection wizard."
+                                   TextWrapping="Wrap" />
+                      </StackPanel>
+                    </ScrollViewer>
+                  </Grid>
+                </Grid>
               </TabItem>
               <TabItem Header="Readiness">
                 <StackPanel>
@@ -527,7 +804,14 @@
               <DockPanel>
                 <StackPanel DockPanel.Dock="Top">
                   <TextBlock Style="{DynamicResource PageTitleStyle}" Text="Guides, tutorials, FAQ, and credits" />
-                  <TextBox Margin="0,6,0,8" ToolTip="Search offline help" Text="{Binding ResourceSearchText, UpdateSourceTrigger=PropertyChanged}" />
+                  <Grid Margin="0,6,0,8">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="*" />
+                      <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBox ToolTip="Search offline help" Text="{Binding ResourceSearchText, UpdateSourceTrigger=PropertyChanged}" />
+                    <Button Grid.Column="1" MinWidth="34" Padding="7,3" Content="×" ToolTip="Clear guide search" Command="{Binding ClearResourceSearchCommand}" />
+                  </Grid>
                 </StackPanel>
                 <TreeView AutomationProperties.Name="Offline help topics" ItemsSource="{Binding FilteredResourceGroups}" SelectedItemChanged="ResourceTreeSelectedItemChanged">
                   <FrameworkElement.Resources>
@@ -563,7 +847,14 @@
                 <StackPanel DockPanel.Dock="Top">
                   <TextBlock Style="{DynamicResource PageTitleStyle}" Text="Donor Library" />
                   <TextBlock Style="{DynamicResource PageIntroStyle}" Text="Built-in donor IDs are curated starting points, not runtime certification. Review prerequisites and test the exported result in game." TextWrapping="Wrap" />
-                  <TextBox ToolTip="Search names, IDs, type, provenance, or confidence" Text="{Binding DonorSearchText, UpdateSourceTrigger=PropertyChanged}" />
+                  <Grid>
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="*" />
+                      <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBox ToolTip="Search names, IDs, type, provenance, or confidence" Text="{Binding DonorSearchText, UpdateSourceTrigger=PropertyChanged}" />
+                    <Button Grid.Column="1" MinWidth="34" Padding="7,3" Content="×" ToolTip="Clear donor search" Command="{Binding ClearDonorSearchCommand}" />
+                  </Grid>
                 </StackPanel>
                 <ListBox Margin="0,8,0,0" ItemsSource="{Binding Donors}" SelectedItem="{Binding SelectedDonor}">
                   <ItemsControl.ItemTemplate>

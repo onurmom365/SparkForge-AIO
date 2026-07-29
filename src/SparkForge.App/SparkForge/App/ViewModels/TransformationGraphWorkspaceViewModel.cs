@@ -131,8 +131,16 @@ public sealed class TransformationGraphWorkspaceViewModel : INotifyPropertyChang
 
     public bool HasImportedSource => !string.IsNullOrWhiteSpace(graph.SourcePath);
 
+    public bool IsFusionStyle => Edges.Any(item => !item.IsRemoved && !string.IsNullOrWhiteSpace(item.SupportCharacterId));
+
+    public string WizardTitle => IsFusionStyle ? "Fusion Connection Wizard" : "Transformation Chain Wizard";
+
+    public string WizardDescription => IsFusionStyle
+        ? "Review each participant-to-result fusion route. Reciprocal entries share a result but keep their own source character, panel, and slot occupancy."
+        : "Build one clear route at a time. SparkForge keeps the starting character pinned, checks conflicts as options change, and shows every ending character before export.";
+
     public string ImportedSourceLabel => HasImportedSource
-        ? Path.GetFileName(graph.SourcePath) + " · imported read-only; disk is unchanged"
+        ? Path.GetFileName(graph.SourcePath) + (IsFusionStyle ? " · fusion-style connections" : " · transformation connections") + " · imported read-only; disk is unchanged"
         : "No existing JSON imported";
 
     public bool HasRoutes => RouteSummaries.Count > 0;
@@ -329,6 +337,29 @@ public sealed class TransformationGraphWorkspaceViewModel : INotifyPropertyChang
 
     public bool HasSelectedEdge => SelectedEdge != null;
 
+    public bool SelectedEdgeHasKnownConflict => SelectedEdge?.SlotRecommendation?.RequestedIsOccupied == true;
+
+    public bool SelectedEdgeConflictOverrideApproved
+    {
+        get
+        {
+            return SelectedEdge?.ConflictOverrideApproved == true;
+        }
+        set
+        {
+            if (SelectedEdge == null || SelectedEdge.ConflictOverrideApproved == value)
+            {
+                return;
+            }
+            SelectedEdge.ConflictOverrideApproved = value;
+            OnPropertyChanged("SelectedEdgeConflictOverrideApproved");
+            RefreshDerivedState();
+            Status = value
+                ? "The indexed conflict warning is acknowledged for this draft. A collision inside the current chain still blocks export."
+                : "Conflict acknowledgement removed.";
+        }
+    }
+
     public string SelectedRouteTitle
     {
         get
@@ -373,6 +404,8 @@ public sealed class TransformationGraphWorkspaceViewModel : INotifyPropertyChang
             {
                 ResolveConnectionSelection();
                 OnPropertyChanged("ConnectionActionLabel");
+                OnPropertyChanged("SelectedEdgeHasKnownConflict");
+                OnPropertyChanged("SelectedEdgeConflictOverrideApproved");
                 NotifyCommands();
             }
         }
@@ -750,6 +783,12 @@ public sealed class TransformationGraphWorkspaceViewModel : INotifyPropertyChang
     public void SetSlotRecommendation(TransformationGraphEdge edge, SlotRecommendationResult recommendation)
     {
         edge.SlotRecommendation = recommendation;
+        if (!recommendation.RequestedIsOccupied)
+        {
+            edge.ConflictOverrideApproved = false;
+        }
+        OnPropertyChanged("SelectedEdgeHasKnownConflict");
+        OnPropertyChanged("SelectedEdgeConflictOverrideApproved");
         RefreshDerivedState();
         VisualRevision = Guid.NewGuid();
     }
@@ -770,12 +809,14 @@ public sealed class TransformationGraphWorkspaceViewModel : INotifyPropertyChang
         if (SelectedEdge != null)
         {
             SelectedEdge.IsDirty = true;
+            SelectedEdge.ConflictOverrideApproved = false;
             if (!SelectedEdgeHasUnsupportedSlot)
             {
                 SelectedEdge.ExperimentalSlotConfirmed = false;
             }
             OnPropertyChanged("SelectedEdgeHasUnsupportedSlot");
             OnPropertyChanged("SelectedSlotStatus");
+            OnPropertyChanged("SelectedEdgeConflictOverrideApproved");
             RefreshDerivedState();
             VisualRevision = Guid.NewGuid();
             Status = "Updated " + SelectedEdge.EntryName + ". Use Undo if the change was accidental.";
@@ -794,7 +835,19 @@ public sealed class TransformationGraphWorkspaceViewModel : INotifyPropertyChang
             return existing;
         }
         CaptureUndoState("connection");
+        TransformationGraphEdge? previousChoice = graph.Edges.LastOrDefault(item =>
+            !item.IsRemoved
+            && !item.IsRevert
+            && item.SourceNodeId.Equals(source.Id, StringComparison.OrdinalIgnoreCase)
+            && string.IsNullOrWhiteSpace(item.SupportCharacterId));
         SelectedEdge = service.Connect(graph, source.Id, result.Id);
+        if (previousChoice != null)
+        {
+            SelectedEdge.Panel = previousChoice.Panel;
+            SelectedEdge.Slot = previousChoice.Slot is >= 0 and <= 3
+                ? (previousChoice.Slot + 1) % 4
+                : 0;
+        }
         RefreshCollections();
         SelectedNode = result;
         RevertTargetNode = source;
@@ -833,11 +886,34 @@ public sealed class TransformationGraphWorkspaceViewModel : INotifyPropertyChang
         {
             string fullPath = Path.GetFullPath(path);
             SparkForgeJsonDocument document = documents.Load(File.ReadAllBytes(fullPath));
-            SetGraph(service.Import(document, fullPath, catalogProvider()), "Imported " + Path.GetFileName(fullPath) + " read-only. Recognized transformations are editable; every unrelated or unknown entry remains preserved.");
+            return ImportFromDocument(document, fullPath);
+        }
+        catch (Exception ex) when (((ex is IOException || ex is UnauthorizedAccessException || ex is JsonDocumentFormatException) ? 1 : 0) != 0)
+        {
+            dialogs.ShowError("Import failed", ex.Message);
+            return false;
+        }
+    }
+
+    public bool ImportFromDocument(SparkForgeJsonDocument document, string sourcePath)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        ArgumentException.ThrowIfNullOrWhiteSpace(sourcePath);
+        try
+        {
+            string fullPath = Path.GetFullPath(sourcePath);
+            TransformationGraphDocument imported = service.Import(document, fullPath, catalogProvider());
+            bool fusionStyle = imported.Edges.Any(item => !item.IsRemoved && !string.IsNullOrWhiteSpace(item.SupportCharacterId));
+            SetGraph(
+                imported,
+                "Imported " + Path.GetFileName(fullPath) + " read-only. " +
+                (fusionStyle
+                    ? "Fusion participant routes are editable together; every unrelated or unknown entry remains preserved."
+                    : "Recognized transformations are editable; every unrelated or unknown entry remains preserved."));
             SetWizardStep(Edges.Count == 0 ? (Nodes.Count == 0 ? 1 : 2) : 5);
             return true;
         }
-        catch (Exception ex) when (((ex is IOException || ex is UnauthorizedAccessException || ex is JsonDocumentFormatException) ? 1 : 0) != 0)
+        catch (Exception ex) when (ex is ArgumentException or JsonDocumentFormatException)
         {
             dialogs.ShowError("Import failed", ex.Message);
             return false;
@@ -894,9 +970,9 @@ public sealed class TransformationGraphWorkspaceViewModel : INotifyPropertyChang
             return;
         }
         Validate();
-        if (SelectedEdge.SlotRecommendation?.RequestedIsOccupied == true)
+        if (SelectedEdge.SlotRecommendation?.RequestedIsOccupied == true && !SelectedEdge.ConflictOverrideApproved)
         {
-            Status = "This route conflicts with an indexed or in-progress route. Apply the suggested free slot or choose another panel/slot before continuing.";
+            Status = "This route conflicts with an indexed or in-progress route. Apply the smart fix, choose another panel/slot, or explicitly acknowledge the warning before continuing.";
             return;
         }
         if (SelectedEdge.Slot is < 0 or > 3 && !SelectedEdge.ExperimentalSlotConfirmed)
@@ -1336,17 +1412,20 @@ public sealed class TransformationGraphWorkspaceViewModel : INotifyPropertyChang
                         && !other.IsRemoved
                         && !other.IsRevert
                         && other.SourceNodeId.Equals(edge.SourceNodeId, StringComparison.OrdinalIgnoreCase)
+                        && string.Equals(other.SupportCharacterId, edge.SupportCharacterId, StringComparison.OrdinalIgnoreCase)
                         && other.Panel == edge.Panel
                         && other.Slot == edge.Slot);
                 bool unsupported = edge.Slot is < 0 or > 3;
                 bool indexedConflict = edge.SlotRecommendation?.RequestedIsOccupied == true;
-                bool conflict = localConflict || unsupported || indexedConflict;
+                bool conflict = localConflict || unsupported || (indexedConflict && !edge.ConflictOverrideApproved);
                 string conflictText = unsupported
                     ? "Invalid or unsupported slot"
                     : localConflict
                         ? "Conflicts with another route in this chain"
                         : indexedConflict
-                            ? "Conflicts with an indexed JSON route"
+                            ? edge.ConflictOverrideApproved
+                                ? "Indexed warning acknowledged"
+                                : "Conflicts with an indexed JSON route"
                             : "No known conflict";
                 return new ChainRouteSummary(
                     edge,
@@ -1369,6 +1448,10 @@ public sealed class TransformationGraphWorkspaceViewModel : INotifyPropertyChang
         OnPropertyChanged("HasRoutes");
         OnPropertyChanged("HasBlockingRouteConflict");
         OnPropertyChanged("LiveConflictSummary");
+        OnPropertyChanged("IsFusionStyle");
+        OnPropertyChanged("WizardTitle");
+        OnPropertyChanged("WizardDescription");
+        OnPropertyChanged("ImportedSourceLabel");
     }
 
     private void NotifyCommands()
@@ -1514,7 +1597,8 @@ public sealed class TransformationGraphWorkspaceViewModel : INotifyPropertyChang
             IsRemoved = item.IsRemoved,
             IsDirty = item.IsDirty,
             SlotRecommendation = item.SlotRecommendation,
-            ExperimentalSlotConfirmed = item.ExperimentalSlotConfirmed
+            ExperimentalSlotConfirmed = item.ExperimentalSlotConfirmed,
+            ConflictOverrideApproved = item.ConflictOverrideApproved
         };
     }
 

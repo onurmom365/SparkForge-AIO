@@ -13,6 +13,35 @@ namespace SparkForge.Infrastructure.Builders;
 
 public sealed class SchemaActionBuilderService : ISchemaActionBuilderService
 {
+    private static readonly string[] CompleteCloneDonorFields =
+    {
+        "AuraFX",
+        "IntroAnimation",
+        "ChargeAnimation",
+        "IdleMovement",
+        "KaiokenAura",
+        "NumericStats",
+        "SquareCombo",
+        "KiBlastAnimation",
+        "HoldSquareAttack",
+        "FollowUpAttack",
+        "Throw",
+        "Skill1",
+        "Skill2",
+        "Blast1",
+        "Blast2",
+        "Ultimate",
+        "WinAnimation"
+    };
+
+    private static readonly string[] CompleteCloneBooleanFields =
+    {
+        "GetBlast2ForBlast1",
+        "GetUltimateForBlast1",
+        "GetBlast1ForBlast2",
+        "GetUltimateForBlast2"
+    };
+
     private static readonly JsonSerializerOptions PreviewOptions = new JsonSerializerOptions
     {
         WriteIndented = true
@@ -50,9 +79,13 @@ public sealed class SchemaActionBuilderService : ISchemaActionBuilderService
         string baseCharacterId = request.BaseCharacterId;
         string newCharacterId = request.NewCharacterId;
         string groupName = request.GroupName;
-        return BuildMany(new global::_003C_003Ez__ReadOnlyArray<ActionBuildRequest>(new ActionBuildRequest[5]
+        CompleteCloneSourceEntries? sourceEntries = request.SourceEntries;
+        CloneAssetPaths? officialPaths = request.UseOfficialAssetDefaults
+            ? CreateOfficialCloneAssetPaths(baseCharacterId)
+            : null;
+        List<ActionBuildRequest> requests = new List<ActionBuildRequest>
         {
-            Request("CreateCharacter", groupName, "CreateCharacter", new Dictionary<string, JsonNode>
+            Request("CreateCharacter", groupName, sourceEntries?.CreateCharacter.EntryName ?? "CreateCharacter", new Dictionary<string, JsonNode>
             {
                 ["NewCharacterID"] = newCharacterId,
                 ["BaseCharacterID"] = baseCharacterId,
@@ -60,40 +93,120 @@ public sealed class SchemaActionBuilderService : ISchemaActionBuilderService
                 ["CloneCostumes"] = request.CloneCostumes,
                 ["CloneItems"] = request.CloneItems,
                 ["Name"] = request.DisplayName,
+                ["UseShortNameForCopy"] = false,
                 ["FormName"] = request.FormName,
                 ["CopyRosterPosition"] = baseCharacterId,
-                ["SamePerson"] = baseCharacterId,
+                ["SamePerson"] = newCharacterId,
                 ["DP"] = request.Dp,
                 ["Filters"] = baseCharacterId
-            }),
-            Request("CustomizeCharacter", groupName, "CustomizeCharacter", CloneCustomizeFields(newCharacterId, baseCharacterId)),
-            Request("SetCostume", groupName, "SetCostume", new Dictionary<string, JsonNode>
+            }, preserveExplicitValues: true)
+        };
+
+        Dictionary<string, JsonNode?> customizeFields =
+            CompleteCloneCustomizeFields(
+                newCharacterId,
+                baseCharacterId,
+                request.CloneWholeCharacter ? null : request.CustomizeFields);
+        requests.Add(Request(
+            "CustomizeCharacter",
+            groupName,
+            sourceEntries?.CustomizeCharacter?.EntryName ?? "CustomizeCharacter",
+            customizeFields,
+            preserveExplicitValues: true));
+
+        requests.Add(
+            Request("SetCostume", groupName, sourceEntries?.SetCostume?.EntryName ?? "SetCostume", new Dictionary<string, JsonNode>
             {
                 ["TargetCharacterID"] = newCharacterId,
                 ["AddAsNewItem"] = true,
                 ["AddInEmptySlot"] = true,
+                ["SortID"] = 0,
                 ["UnlockType"] = "Default",
-                ["IconPath"] = request.IconPath,
-                ["BPCHRPath"] = request.BlueprintPath
-            }),
-            Request("SetUIData", groupName, "SetUIData", new Dictionary<string, JsonNode>
+                ["IconPath"] = FirstNonBlank(request.IconPath, officialPaths?.IconPath),
+                ["BPCHRPath"] = FirstNonBlank(request.BlueprintPath, officialPaths?.BlueprintPath),
+                ["OutfitDescription"] = "null"
+            }, preserveExplicitValues: true));
+        requests.Add(
+            Request("SetUIData", groupName, sourceEntries?.SetUiData?.EntryName ?? "SetUIData", new Dictionary<string, JsonNode>
             {
                 ["TargetCharacterID"] = newCharacterId,
-                ["FaceChip1P"] = request.FaceChip1P,
-                ["FaceChip2P"] = request.FaceChip2P,
-                ["FaceChipCharacterSelect1P"] = request.FaceChip1P,
-                ["FaceChipCharacterSelect2P"] = request.FaceChip2P,
-                ["FaceChipTransformation"] = request.TransformationIcon,
-                ["CharacterSelectAnimation"] = baseCharacterId
-            }),
-            Request("SetAudioFiles", groupName, "SetAudioFiles", new Dictionary<string, JsonNode>
+                ["FaceChip1P"] = FirstNonBlank(request.FaceChip1P, officialPaths?.FaceChip1P),
+                ["FaceChip2P"] = FirstNonBlank(request.FaceChip2P, officialPaths?.FaceChip2P),
+                ["FaceChipCharacterSelect1P"] = FirstNonBlank(
+                    request.FaceChipCharacterSelect1P,
+                    officialPaths?.FaceChipCharacterSelect1P),
+                ["FaceChipCharacterSelect2P"] = FirstNonBlank(
+                    request.FaceChipCharacterSelect2P,
+                    officialPaths?.FaceChipCharacterSelect2P),
+                ["FaceChipTransformation"] = FirstNonBlank(
+                    request.TransformationIcon,
+                    officialPaths?.TransformationIcon),
+                ["CharacterSelectAnimation"] = FirstNonBlank(
+                    request.CharacterSelectAnimation,
+                    baseCharacterId)
+            }, preserveExplicitValues: true));
+        string englishAudio = FirstNonBlank(request.EnglishAudio, officialPaths?.EnglishAudio);
+        string japaneseAudio = FirstNonBlank(request.JapaneseAudio, officialPaths?.JapaneseAudio);
+        string soundEffects = FirstNonBlank(request.SoundEffects, officialPaths?.SoundEffects);
+        if (!string.IsNullOrWhiteSpace(englishAudio)
+            || !string.IsNullOrWhiteSpace(japaneseAudio)
+            || !string.IsNullOrWhiteSpace(soundEffects))
+        {
+            requests.Add(
+            Request("SetAudioFiles", groupName, sourceEntries?.SetAudioFiles?.EntryName ?? "SetAudioFiles", new Dictionary<string, JsonNode>
             {
                 ["TargetCharacterID"] = newCharacterId,
-                ["English"] = request.EnglishAudio,
-                ["Japanese"] = request.JapaneseAudio,
-                ["SFX"] = request.SoundEffects
-            })
-        }));
+                ["English"] = englishAudio,
+                ["Japanese"] = japaneseAudio,
+                ["SFX"] = soundEffects
+            }, preserveExplicitValues: true));
+        }
+        BuilderPreview preview = BuildMany(requests);
+        return sourceEntries == null ? preview : MergeCompleteCloneSourceEntries(preview, sourceEntries);
+    }
+
+    private static BuilderPreview MergeCompleteCloneSourceEntries(
+        BuilderPreview preview,
+        CompleteCloneSourceEntries sourceEntries)
+    {
+        Dictionary<string, CompleteCloneSourceEntry?> sources = new(StringComparer.Ordinal)
+        {
+            ["CreateCharacter"] = sourceEntries.CreateCharacter,
+            ["CustomizeCharacter"] = sourceEntries.CustomizeCharacter,
+            ["SetCostume"] = sourceEntries.SetCostume,
+            ["SetUIData"] = sourceEntries.SetUiData,
+            ["SetAudioFiles"] = sourceEntries.SetAudioFiles
+        };
+        List<BuiltActionEntry> entries = new(preview.Entries.Count);
+        JsonObject document = new() { ["ZeroSparkVersion"] = 1 };
+        foreach (BuiltActionEntry entry in preview.Entries)
+        {
+            JsonObject value = entry.Value;
+            if (sources.TryGetValue(entry.ActionName, out CompleteCloneSourceEntry? source)
+                && source != null)
+            {
+                JsonObject merged = (JsonObject)source.Value.DeepClone();
+                foreach ((string key, JsonNode? generatedValue) in entry.Value)
+                {
+                    merged[key] = generatedValue?.DeepClone();
+                }
+                value = merged;
+            }
+            BuiltActionEntry preserved = entry with { Value = value };
+            entries.Add(preserved);
+            if (document[preserved.GroupName] is not JsonObject group)
+            {
+                group = new JsonObject();
+                document[preserved.GroupName] = group;
+            }
+            group[preserved.EntryName] = preserved.Value.DeepClone();
+        }
+        return new BuilderPreview(
+            entries,
+            document,
+            document.ToJsonString(PreviewOptions),
+            preview.Warnings,
+            preview.Errors);
     }
 
     public BuilderPreview BuildFusion(FusionBuildRequest request)
@@ -139,9 +252,10 @@ public sealed class SchemaActionBuilderService : ISchemaActionBuilderService
         JsonObject jsonObject = new JsonObject();
         foreach (ActionFieldSchema field in actionSchema.Fields)
         {
-            request.Fields.TryGetValue(field.JsonName, out JsonNode value);
+            bool wasSupplied = request.Fields.TryGetValue(field.JsonName, out JsonNode value);
+            bool preserveExplicitValue = request.PreserveExplicitValues && wasSupplied && value != null;
             string message;
-            if (IsSparseEmpty(value, field.Requirement != FieldRequirement.Required))
+            if (IsSparseEmpty(value, field.Requirement != FieldRequirement.Required) && !preserveExplicitValue)
             {
                 if (field.Requirement == FieldRequirement.Required)
                 {
@@ -301,35 +415,97 @@ public sealed class SchemaActionBuilderService : ISchemaActionBuilderService
         return false;
     }
 
-    private static ActionBuildRequest Request(string action, string group, string entry, IReadOnlyDictionary<string, JsonNode?> fields)
+    private static ActionBuildRequest Request(
+        string action,
+        string group,
+        string entry,
+        IReadOnlyDictionary<string, JsonNode?> fields,
+        bool preserveExplicitValues = false)
     {
-        return new ActionBuildRequest(action, group, entry, fields);
+        return new ActionBuildRequest(
+            action,
+            group,
+            entry,
+            fields,
+            PreserveExplicitValues: preserveExplicitValues);
     }
 
-    private static Dictionary<string, JsonNode?> CloneCustomizeFields(string newId, string baseId)
+    private static Dictionary<string, JsonNode?> CompleteCloneCustomizeFields(
+        string newId,
+        string baseId,
+        IReadOnlyDictionary<string, JsonNode?>? selectedFields)
     {
-        return new Dictionary<string, JsonNode>
+        Dictionary<string, JsonNode?> fields = new Dictionary<string, JsonNode?>
         {
-            ["TargetCharacterID"] = newId,
-            ["AuraFX"] = baseId,
-            ["IntroAnimation"] = baseId,
-            ["ChargeAnimation"] = baseId,
-            ["IdleMovement"] = baseId,
-            ["KaiokenAura"] = baseId,
-            ["NumericStats"] = baseId,
-            ["SquareCombo"] = baseId,
-            ["KiBlastAnimation"] = baseId,
-            ["HoldSquareAttack"] = baseId,
-            ["FollowUpAttack"] = baseId,
-            ["Throw"] = baseId,
-            ["Skill1"] = baseId,
-            ["Skill2"] = baseId,
-            ["Blast1"] = baseId,
-            ["Blast2"] = baseId,
-            ["Ultimate"] = baseId,
-            ["WinAnimation"] = baseId
+            ["TargetCharacterID"] = newId
         };
+        foreach (string field in CompleteCloneDonorFields)
+        {
+            fields[field] = baseId;
+        }
+        fields["BattleAlwaysAuraKey"] = string.Empty;
+        fields["AlwaysAuraKey"] = string.Empty;
+        foreach (string field in CompleteCloneBooleanFields)
+        {
+            fields[field] = false;
+        }
+        if (selectedFields == null)
+        {
+            return fields;
+        }
+        foreach (KeyValuePair<string, JsonNode?> field in selectedFields)
+        {
+            if (!field.Key.Equals("TargetCharacterID", StringComparison.Ordinal)
+                && field.Value != null)
+            {
+                fields[field.Key] = field.Value.DeepClone();
+            }
+        }
+        return fields;
     }
+
+    private static string FirstNonBlank(string? preferred, string? fallback)
+    {
+        return !string.IsNullOrWhiteSpace(preferred)
+            ? preferred
+            : fallback ?? string.Empty;
+    }
+
+    private static CloneAssetPaths? CreateOfficialCloneAssetPaths(string baseCharacterId)
+    {
+        string[] idParts = baseCharacterId.Split('_');
+        if (idParts.Length < 2
+            || idParts[0].Length != 4
+            || !idParts[0].All(char.IsDigit))
+        {
+            return null;
+        }
+
+        string characterFolder = idParts[0];
+        return new CloneAssetPaths(
+            $"/Game/SS/UI/Common/CommonResource/ItemThumb/Texture_Preference_Costume/T_UI_Costume_{baseCharacterId}_000",
+            $"/Game/SS/Characters/{characterFolder}/1p/BPCHR_{baseCharacterId}_00",
+            $"/Game/SS/UI/Common/CommonResource/FaceChip/P1/T_UI_FaceP1_{baseCharacterId}_00",
+            $"/Game/SS/UI/Common/CommonResource/CharacterThumb/P1/T_UI_ChThumbP1_{baseCharacterId}_00",
+            $"/Game/SS/UI/Common/CommonResource/FaceChip/P2/T_UI_FaceP2_{baseCharacterId}_00",
+            $"/Game/SS/UI/Common/CommonResource/CharacterThumb/P2/T_UI_ChThumbP2_{baseCharacterId}_00",
+            $"/Game/SS/UI/Common/CommonResource/CharacterFormIcon/T_UI_ChFormIcon_{baseCharacterId}",
+            $"/Game/SS/Sounds/Battle_VOICE/US/BTLCV_{baseCharacterId}_US",
+            $"/Game/SS/Sounds/Battle_VOICE/JP/BTLCV_{baseCharacterId}_JP",
+            $"/Game/SS/Sounds/Battle_SE/BTLSE_{baseCharacterId}");
+    }
+
+    private sealed record CloneAssetPaths(
+        string IconPath,
+        string BlueprintPath,
+        string FaceChip1P,
+        string FaceChipCharacterSelect1P,
+        string FaceChip2P,
+        string FaceChipCharacterSelect2P,
+        string TransformationIcon,
+        string EnglishAudio,
+        string JapaneseAudio,
+        string SoundEffects);
 
     private static Dictionary<string, JsonNode?> FusionFields(FusionBuildRequest request, string target, string support)
     {

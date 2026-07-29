@@ -156,12 +156,26 @@ public static class ZeroSparkActionSchemas
         Action("SetAccessory", "Set accessory", new _003C_003Ez__ReadOnlyArray<ActionFieldSchema>(new ActionFieldSchema[7]
         {
             F("TargetCharacterID", JsonFieldType.CharacterId, FieldRequirement.Required),
-            F("AccesoryCall", JsonFieldType.Text, FieldRequirement.Unknown, null, simple: false, null, "Spelling follows the authoritative reference."),
+            F(
+                "AccesoryCall",
+                JsonFieldType.Text,
+                FieldRequirement.Unknown,
+                null,
+                simple: false,
+                "Enter only a loader value confirmed by a working JSON. Known accessory IDs are listed in Resources, but their mapping to this field is not verified.",
+                "Spelling follows the authoritative reference. The known accessory-ID list does not prove that those IDs belong in this field."),
             F("SortID", JsonFieldType.WholeNumber),
             F("IconPath", JsonFieldType.AssetPath),
             F("Name", JsonFieldType.Text),
             F("OutfitDescription", JsonFieldType.Text),
-            F("ItemID", JsonFieldType.Text)
+            F(
+                "ItemID",
+                JsonFieldType.Text,
+                FieldRequirement.Unknown,
+                null,
+                simple: false,
+                "Known accessory IDs are listed in Resources. Use one here only after confirming this field mapping against a working JSON.",
+                "The accessory reference establishes IDs and names, not which SetAccesory field consumes the ID.")
         }), new _003C_003Ez__ReadOnlyArray<string>(new string[2] { "SetAccesory", "SetAccessory" }), "The authoritative document and HF5 use SetAccesory. SetAccessory is retained as an explicit spelling variant but is loader-unverified."),
         Action("SetAudioFiles", "Set audio files", new _003C_003Ez__ReadOnlyArray<ActionFieldSchema>(new ActionFieldSchema[4]
         {

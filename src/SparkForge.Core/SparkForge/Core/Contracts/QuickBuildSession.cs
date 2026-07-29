@@ -164,6 +164,14 @@ public sealed class QuickBuildSession
         IsDirty = false;
     }
 
+    public void DetachSource()
+    {
+        SourceDocument = null;
+        SourcePath = null;
+        OriginalSourceJson = null;
+        IsDirty = false;
+    }
+
     private BuilderPreview? ComposePreview()
     {
         BuilderPreview[] previews = completedSections.Select(section => section.Preview)

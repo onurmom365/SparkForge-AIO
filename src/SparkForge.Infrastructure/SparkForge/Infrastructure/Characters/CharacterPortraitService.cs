@@ -3,7 +3,6 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using SparkForge.Core.Contracts;
@@ -16,6 +15,8 @@ public sealed class CharacterPortraitService : ICharacterPortraitService
     private sealed record PortraitRoot(PreviewSource Source, string? Path, string Label);
 
     private static readonly string[] ImageExtensions = new string[5] { ".png", ".jpg", ".jpeg", ".webp", ".bmp" };
+
+    private static readonly string[] PortraitPrefixes = new string[5] { "CSSIconP1", "CSSIconP2", "HUDIconP1", "HUDIconP2", "TransformIcon" };
 
     private readonly ConcurrentDictionary<string, Task<string[]>> indexCache = new ConcurrentDictionary<string, Task<string[]>>(StringComparer.OrdinalIgnoreCase);
 
@@ -46,7 +47,7 @@ public sealed class CharacterPortraitService : ICharacterPortraitService
                             {
                                 cancellationToken.ThrowIfCancellationRequested();
                                 string fileNameWithoutExtension = Path.GetFileNameWithoutExtension(path);
-                                if (ContainsExactId(fileNameWithoutExtension, character.Id))
+                                if (MatchesCharacterId(fileNameWithoutExtension, character.Id))
                                 {
                                     string text = DetectIconType(fileNameWithoutExtension);
                                     if (settings.SelectedPngIconType == PngIconType.Any || text.Equals(settings.SelectedPngIconType.ToString(), StringComparison.OrdinalIgnoreCase) || source == PreviewSource.CssOrganizer)
@@ -111,8 +112,20 @@ public sealed class CharacterPortraitService : ICharacterPortraitService
         return list;
     }
 
-    private static bool ContainsExactId(string filename, string id)
+    private static bool MatchesCharacterId(string filename, string id)
     {
-        return Regex.IsMatch(filename, "(?<![A-Za-z0-9])" + Regex.Escape(id) + "(?![A-Za-z0-9])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        if (filename.Equals(id, StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+        foreach (string prefix in PortraitPrefixes)
+        {
+            string expected = prefix + "_" + id;
+            if (filename.Equals(expected, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+        return false;
     }
 }

@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -13,7 +12,6 @@ using System.Threading.Tasks;
 using SparkForge.Core.Contracts;
 using SparkForge.Core.Json;
 using SparkForge.Core.Persistence;
-using SparkForge.Core.Schemas;
 using SparkForge.Core.Settings;
 
 namespace SparkForge.Infrastructure.Characters;
@@ -30,8 +28,6 @@ public sealed class CharacterCatalogService : ICharacterCatalogService
     {
         PropertyNameCaseInsensitive = true
     };
-
-    private static readonly HashSet<string> CharacterFieldNames = BuildCharacterFieldNames();
 
     private readonly IJsonDocumentService documents;
 
@@ -56,10 +52,6 @@ public sealed class CharacterCatalogService : ICharacterCatalogService
         await MergeCssAsync(records, settings.CssHiddenPath, CharacterSource.CssHidden, hidden: true, chrono: false, warnings, cancellationToken).ConfigureAwait(continueOnCapturedContext: false);
         await MergeCssAsync(records, settings.CssChronoPath, CharacterSource.CssChrono, hidden: false, chrono: true, warnings, cancellationToken).ConfigureAwait(continueOnCapturedContext: false);
         await MergeCustomCatalogAsync(records, settings.CustomCatalogPath, warnings, cancellationToken).ConfigureAwait(continueOnCapturedContext: false);
-        string[] roots = (from path in new string[2] { settings.ZeroSparkJsonFolder, settings.UnverumModsRoot }.Concat(settings.CustomScanRoots)
-                          where !string.IsNullOrWhiteSpace(path) && Directory.Exists(path)
-                          select Path.GetFullPath(path)).Distinct<string>(StringComparer.OrdinalIgnoreCase).ToArray();
-        await MergeJsonIdsAsync(records, roots, progress, warnings, cancellationToken).ConfigureAwait(continueOnCapturedContext: false);
         CharacterRecord[] array = records.Values.OrderBy((CharacterRecord record) => record.SortOrder ?? int.MaxValue).ThenBy<CharacterRecord, string>((CharacterRecord record) => record.Name, StringComparer.CurrentCultureIgnoreCase).ThenBy<CharacterRecord, string>((CharacterRecord record) => record.Id, StringComparer.OrdinalIgnoreCase)
             .ToArray();
         Dictionary<CharacterSource, int> sourceCounts = (from source in array.SelectMany((CharacterRecord record) => record.Sources ?? new global::_003C_003Ez__ReadOnlySingleElementList<CharacterSource>(record.Source))
@@ -77,7 +69,7 @@ public sealed class CharacterCatalogService : ICharacterCatalogService
                                 where query.IncludeVanilla || record.RosterKind != CharacterRosterKind.Vanilla
                                 where query.IncludeDlc || record.RosterKind != CharacterRosterKind.Dlc
                                 where query.IncludeModded || record.RosterKind != CharacterRosterKind.Mod
-                                where query.IncludeHidden || !record.IsHidden
+                                where query.IncludeHidden || !record.IsHidden || record.Id.Equals(exactId, StringComparison.OrdinalIgnoreCase)
                                 where query.IncludeChrono || !record.IsChrono
                                 where query.Sources == null || (record.Sources ?? new global::_003C_003Ez__ReadOnlySingleElementList<CharacterSource>(record.Source)).Any(query.Sources.Contains)
                                 select new
@@ -202,12 +194,29 @@ public sealed class CharacterCatalogService : ICharacterCatalogService
                 cancellationToken.ThrowIfCancellationRequested();
                 if (item.Value is JsonObject jsonObject)
                 {
-                    string text = jsonObject["CharacterID"]?.GetValue<string>();
-                    if (text != null && text.Length > 0)
+                    string? idValue = TryGetString(jsonObject, "CharacterID");
+                    if (!string.IsNullOrWhiteSpace(idValue))
                     {
-                        string text2 = jsonObject["Name"]?.GetValue<string>()?.Trim();
-                        int? sortOrder = TryGetInt(jsonObject["SortID"]);
-                        Merge(records, new CharacterRecord(text.Trim(), string.IsNullOrWhiteSpace(text2) ? text.Trim() : text2, null, null, source, Path.GetFullPath(path), records.ContainsKey(text), !records.ContainsKey(text), new global::_003C_003Ez__ReadOnlySingleElementList<CharacterSource>(source), sortOrder, hidden, chrono));
+                        string id = idValue.Trim();
+                        string? configuredName = TryGetString(jsonObject, "Name")?.Trim();
+                        int? sortOrder = TryGetInt(TryGetProperty(jsonObject, "SortID"));
+                        bool isKnown = records.TryGetValue(id, out CharacterRecord? known);
+                        string displayName = !string.IsNullOrWhiteSpace(configuredName)
+                            ? configuredName
+                            : known?.Name ?? "Unnamed CSS character";
+                        Merge(records, new CharacterRecord(
+                            id,
+                            displayName,
+                            null,
+                            null,
+                            source,
+                            Path.GetFullPath(path),
+                            IsVanilla: isKnown,
+                            IsCustom: !isKnown,
+                            new global::_003C_003Ez__ReadOnlySingleElementList<CharacterSource>(source),
+                            sortOrder,
+                            hidden,
+                            chrono));
                     }
                 }
             }
@@ -219,121 +228,6 @@ public sealed class CharacterCatalogService : ICharacterCatalogService
         catch (Exception ex2) when (((ex2 is IOException || ex2 is UnauthorizedAccessException || ex2 is JsonException || ex2 is JsonDocumentFormatException || ex2 is InvalidOperationException) ? 1 : 0) != 0)
         {
             warnings.Add($"{source} catalog could not be loaded; the vanilla roster remains available: {ex2.Message}");
-        }
-    }
-
-    private async Task MergeJsonIdsAsync(Dictionary<string, CharacterRecord> records, IReadOnlyList<string> roots, IProgress<CharacterCatalogProgress>? progress, List<string> warnings, CancellationToken cancellationToken)
-    {
-        List<string> paths = new List<string>();
-        foreach (string root in roots)
-        {
-            try
-            {
-                paths.AddRange(Directory.EnumerateFiles(root, "*.json", SearchOption.AllDirectories));
-            }
-            catch (Exception ex) when (((ex is IOException || ex is UnauthorizedAccessException) ? 1 : 0) != 0)
-            {
-                warnings.Add("Character-ID discovery could not enumerate " + root + ": " + ex.Message);
-            }
-        }
-        ConcurrentDictionary<string, string> discovered = new ConcurrentDictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        ConcurrentBag<string> errors = new ConcurrentBag<string>();
-        int completed = 0;
-        await Parallel.ForEachAsync(paths.Distinct<string>(StringComparer.OrdinalIgnoreCase), new ParallelOptions
-        {
-            CancellationToken = cancellationToken,
-            MaxDegreeOfParallelism = 4
-        }, async delegate (string path, CancellationToken token)
-        {
-            try
-            {
-                byte[] array = await File.ReadAllBytesAsync(path, token).ConfigureAwait(continueOnCapturedContext: false);
-                FindCharacterIds(documents.Load(array).Root, discovered, path);
-            }
-            catch (Exception ex2) when (((ex2 is IOException || ex2 is UnauthorizedAccessException || ex2 is JsonException || ex2 is JsonDocumentFormatException || ex2 is InvalidOperationException) ? 1 : 0) != 0)
-            {
-                if (errors.Count < 20)
-                {
-                    errors.Add(path + ": " + ex2.Message);
-                }
-            }
-            finally
-            {
-                int num = Interlocked.Increment(ref completed);
-                if (num == paths.Count || num % 50 == 0)
-                {
-                    progress?.Report(new CharacterCatalogProgress("Associated JSON IDs", num, paths.Count, path));
-                }
-            }
-        }).ConfigureAwait(continueOnCapturedContext: false);
-        foreach (KeyValuePair<string, string> item in discovered)
-        {
-            if (records.TryGetValue(item.Key, out CharacterRecord value))
-            {
-                Merge(records, value with
-                {
-                    Source = value.Source,
-                    SourcePath = value.SourcePath,
-                    Sources = UnionSources(value, CharacterSource.JsonMod)
-                });
-            }
-            else
-            {
-                Merge(records, new CharacterRecord(
-                    item.Key,
-                    item.Key,
-                    null,
-                    null,
-                    CharacterSource.JsonMod,
-                    item.Value,
-                    IsVanilla: false,
-                    IsCustom: true,
-                    new global::_003C_003Ez__ReadOnlySingleElementList<CharacterSource>(CharacterSource.JsonMod),
-                    RosterKind: CharacterRosterKind.Mod));
-            }
-        }
-        if (!errors.IsEmpty)
-        {
-            warnings.Add($"{errors.Count} JSON file(s) could not be indexed; other catalog sources remain available.");
-        }
-    }
-
-    private static void FindCharacterIds(JsonNode? node, ConcurrentDictionary<string, string> discovered, string path)
-    {
-        if (node is JsonObject jsonObject)
-        {
-            {
-                foreach (KeyValuePair<string, JsonNode> item in jsonObject)
-                {
-                    if (CharacterFieldNames.Contains(item.Key))
-                    {
-                        if (item.Value is JsonValue jsonValue && jsonValue.TryGetValue<string>(out string value) && LooksCharacterId(value))
-                        {
-                            discovered.TryAdd(value, path);
-                        }
-                        else if (item.Value is JsonArray source)
-                        {
-                            foreach (JsonValue item2 in source.OfType<JsonValue>())
-                            {
-                                if (item2.TryGetValue<string>(out string value2) && LooksCharacterId(value2))
-                                {
-                                    discovered.TryAdd(value2, path);
-                                }
-                            }
-                        }
-                    }
-                    FindCharacterIds(item.Value, discovered, path);
-                }
-                return;
-            }
-        }
-        if (!(node is JsonArray jsonArray))
-        {
-            return;
-        }
-        foreach (JsonNode item3 in jsonArray)
-        {
-            FindCharacterIds(item3, discovered, path);
         }
     }
 
@@ -356,11 +250,6 @@ public sealed class CharacterCatalogService : ICharacterCatalogService
             IsChrono = (value.IsChrono || incoming.IsChrono),
             RosterKind = value.RosterKind != CharacterRosterKind.Mod ? value.RosterKind : incoming.RosterKind
         };
-    }
-
-    private static CharacterSource[] UnionSources(CharacterRecord record, CharacterSource source)
-    {
-        return (record.Sources ?? new global::_003C_003Ez__ReadOnlySingleElementList<CharacterSource>(record.Source)).Append(source).Distinct().ToArray();
     }
 
     private static int Score(CharacterRecord record, string normalized, string exactId)
@@ -427,31 +316,24 @@ public sealed class CharacterCatalogService : ICharacterCatalogService
         return stringBuilder.ToString().Trim();
     }
 
-    private static bool LooksCharacterId(string value)
+    private static JsonNode? TryGetProperty(JsonObject value, string name)
     {
-        if (!string.IsNullOrWhiteSpace(value) && value.Length <= 160 && value.Any(char.IsDigit))
+        foreach (KeyValuePair<string, JsonNode?> property in value)
         {
-            return value.All(delegate (char character)
+            if (property.Key.Equals(name, StringComparison.OrdinalIgnoreCase))
             {
-                bool flag = char.IsLetterOrDigit(character);
-                if (!flag)
-                {
-                    bool flag2 = ((character == '-' || character == '_') ? true : false);
-                    flag = flag2;
-                }
-                return flag;
-            });
+                return property.Value;
+            }
         }
-        return false;
+        return null;
     }
 
-    private static bool LooksVanillaId(string value)
+    private static string? TryGetString(JsonObject value, string name)
     {
-        if (value.Length == 7 && value[4] == '_')
-        {
-            return value.Where((char _, int index) => index != 4).All(char.IsDigit);
-        }
-        return false;
+        return TryGetProperty(value, name) is JsonValue property
+               && property.TryGetValue<string>(out string? text)
+            ? text
+            : null;
     }
 
     private static int? TryGetInt(JsonNode? node)
@@ -470,10 +352,4 @@ public sealed class CharacterCatalogService : ICharacterCatalogService
         return null;
     }
 
-    private static HashSet<string> BuildCharacterFieldNames()
-    {
-        return (from field in ZeroSparkActionSchemas.All.SelectMany((ActionSchema schema) => schema.Fields)
-                where field.CharacterPickerApplicable
-                select field.JsonName).Concat(new global::_003C_003Ez__ReadOnlyArray<string>(new string[4] { "ResultingCharacter", "SupportCharacter", "CopyPart1TransformationAnimationFrom", "CopyPart2TransformationAnimationFrom" })).ToHashSet<string>(StringComparer.Ordinal);
-    }
 }

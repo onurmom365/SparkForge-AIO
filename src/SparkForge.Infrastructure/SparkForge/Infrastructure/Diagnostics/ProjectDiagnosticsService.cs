@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
 using System.Linq;
 using System.Text.Json.Nodes;
 using SparkForge.Core.Contracts;
@@ -14,7 +15,8 @@ public sealed class ProjectDiagnosticsService : IProjectDiagnosticsService
     public IReadOnlyList<ConflictRecord> FindConflicts(JsonReferenceIndexSnapshot index)
     {
         ArgumentNullException.ThrowIfNull(index, "index");
-        return (from item in index.Transformations.Where(delegate (TransformationReference item)
+        List<ConflictRecord> findings = new List<ConflictRecord>();
+        var coordinateGroups = from item in index.Transformations.Where(delegate (TransformationReference item)
             {
                 int? slot = item.Slot;
                 if (slot.HasValue)
@@ -27,21 +29,82 @@ public sealed class ProjectDiagnosticsService : IProjectDiagnosticsService
                 }
                 return false;
             })
-                group item by (item.TargetCharacterId.ToUpperInvariant(), Panel: item.Panel, Slot: item.Slot, SourceBucket: item.SourceBucket) into @group
-                where @group.Count() > 1
-                select @group).SelectMany((IGrouping<(string, int? Panel, int? Slot, string SourceBucket), TransformationReference> group) => group.Select((TransformationReference item) => new ConflictRecord("TRANSFORM_SLOT_COLLISION", FindingSeverity.Error, $"{group.Count()} transformations claim target {item.TargetCharacterId}, panel {item.Panel?.ToString(CultureInfo.InvariantCulture) ?? "?"}, slot {item.Slot} in {item.SourceBucket}.", item.Path, item.GroupName, item.EntryName, "Choose an unused slot or intentionally remove an exact duplicate after previewing the change."))).OrderBy<ConflictRecord, string>((ConflictRecord item) => item.Path, StringComparer.OrdinalIgnoreCase).ToArray();
+                               group item by (
+                                   item.TargetCharacterId.ToUpperInvariant(),
+                                   Support: (item.SupportCharacterId ?? string.Empty).ToUpperInvariant(),
+                                   Panel: item.Panel,
+                                   Slot: item.Slot);
+        foreach (var coordinate in coordinateGroups)
+        {
+            IGrouping<string, TransformationReference>[] distinctRoutes = coordinate
+                .GroupBy(item => TransformationSignature(index, item), StringComparer.Ordinal)
+                .ToArray();
+            if (distinctRoutes.Length <= 1)
+            {
+                continue;
+            }
+            TransformationReference representative = distinctRoutes[0].First();
+            bool sameFileCollision = coordinate
+                .GroupBy(item => item.Path, StringComparer.OrdinalIgnoreCase)
+                .Any(file => file.Select(item => TransformationSignature(index, item)).Distinct(StringComparer.Ordinal).Count() > 1);
+            string[] files = coordinate
+                .Select(item => Path.GetFileName(item.Path))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .OrderBy(item => item, StringComparer.OrdinalIgnoreCase)
+                .ToArray();
+            string fileSummary = string.Join(", ", files.Take(5));
+            if (files.Length > 5)
+            {
+                fileSummary += $", and {files.Length - 5} more";
+            }
+            string certainty = sameFileCollision
+                ? "The competing routes are inside the same JSON file."
+                : "This is a potential collision only when more than one listed JSON is enabled.";
+            string supportContext = string.IsNullOrWhiteSpace(representative.SupportCharacterId)
+                ? string.Empty
+                : $" with support/partner {representative.SupportCharacterId}";
+            findings.Add(new ConflictRecord(
+                sameFileCollision ? "TRANSFORM_SLOT_COLLISION" : "POTENTIAL_TRANSFORM_SLOT_COLLISION",
+                sameFileCollision ? FindingSeverity.Error : FindingSeverity.Warning,
+                $"{distinctRoutes.Length} distinct routes for source character {representative.TargetCharacterId}{supportContext} claim Panel {representative.Panel?.ToString(CultureInfo.InvariantCulture) ?? "?"} / Slot {representative.Slot} across {files.Length} file(s): {fileSummary}. {certainty}",
+                representative.Path,
+                representative.GroupName,
+                representative.EntryName,
+                sameFileCollision
+                    ? "Assign a different slot to one route before export."
+                    : "Confirm which files are enabled together, then choose an unused slot only if both routes must coexist.",
+                coordinate
+                    .OrderBy(item => item.Path, StringComparer.OrdinalIgnoreCase)
+                    .ThenBy(item => item.GroupName, StringComparer.Ordinal)
+                    .ThenBy(item => item.EntryName, StringComparer.Ordinal)
+                    .ToArray()));
+        }
+        return findings.OrderBy(item => item.Path, StringComparer.OrdinalIgnoreCase).ToArray();
     }
 
     public IReadOnlyList<DuplicateRecord> FindDuplicates(JsonReferenceIndexSnapshot index)
     {
         ArgumentNullException.ThrowIfNull(index, "index");
-        return (from @group in index.Entries.GroupBy<IndexedJsonEntry, string>((IndexedJsonEntry entry) => Signature(entry.Value), StringComparer.Ordinal)
+        return (from @group in index.Entries
+                    .Where(entry => entry.ActionName != null)
+                    .GroupBy<IndexedJsonEntry, string>(
+                    (IndexedJsonEntry entry) => (entry.ActionName ?? "<unknown>") + "\u001f" + Signature(entry.Value),
+                    StringComparer.Ordinal)
                 where @group.Count() > 1
+                where !IsExpectedDirectUnverumMirror(@group)
                 select @group).Select(delegate (IGrouping<string, IndexedJsonEntry> group)
             {
                 IndexedJsonEntry[] source = group.ToArray();
                 JsonReference[] references = source.Select((IndexedJsonEntry item) => new JsonReference(item.Path, item.SourceBucket, item.GroupName, item.EntryName, Target(item.Value) ?? string.Empty, "Exact action", item.ActionName)).ToArray();
-                return new DuplicateRecord("HIGH", "The parsed action objects are semantically identical.", references, source.Select((IndexedJsonEntry item) => item.Path).Distinct<string>(StringComparer.OrdinalIgnoreCase).Count() == 1);
+                bool sameFile = source.GroupBy(item => item.Path, StringComparer.OrdinalIgnoreCase).Any(file => file.Count() > 1);
+                int files = source.Select(item => item.Path).Distinct(StringComparer.OrdinalIgnoreCase).Count();
+                return new DuplicateRecord(
+                    sameFile ? "HIGH" : "POTENTIAL",
+                    sameFile
+                        ? $"The same parsed action object appears more than once inside at least one JSON file ({source.Length} indexed copies across {files} file(s))."
+                        : $"The same parsed action object appears across {files} files. Exact Direct/Unverum mirrors are excluded from this count; review whether these separate files can be enabled together.",
+                    references,
+                    sameFile);
             }).ToArray();
     }
 
@@ -181,6 +244,42 @@ public sealed class ProjectDiagnosticsService : IProjectDiagnosticsService
     private static string Signature(JsonObject value)
     {
         return Canonical(value).ToJsonString();
+    }
+
+    private static string TransformationSignature(JsonReferenceIndexSnapshot index, TransformationReference transformation)
+    {
+        IndexedJsonEntry? entry = index.Entries.FirstOrDefault(item =>
+            item.Path.Equals(transformation.Path, StringComparison.OrdinalIgnoreCase)
+            && item.GroupName.Equals(transformation.GroupName, StringComparison.Ordinal)
+            && item.EntryName.Equals(transformation.EntryName, StringComparison.Ordinal));
+        if (entry != null)
+        {
+            return Signature(entry.Value);
+        }
+        return string.Join(
+            "\u001f",
+            transformation.TargetCharacterId,
+            transformation.ResultingCharacterId,
+            transformation.SupportCharacterId ?? string.Empty,
+            transformation.Panel?.ToString(CultureInfo.InvariantCulture) ?? string.Empty,
+            transformation.Slot?.ToString(CultureInfo.InvariantCulture) ?? string.Empty,
+            transformation.AnimationSelection?.ToString(CultureInfo.InvariantCulture) ?? string.Empty,
+            transformation.DonorPart1 ?? string.Empty,
+            transformation.DonorPart2 ?? string.Empty);
+    }
+
+    private static bool IsExpectedDirectUnverumMirror(IGrouping<string, IndexedJsonEntry> group)
+    {
+        IndexedJsonEntry[] entries = group.ToArray();
+        string[] buckets = entries
+            .Select(item => item.SourceBucket)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+        return buckets.Length == 2
+            && buckets.Contains("Direct", StringComparer.OrdinalIgnoreCase)
+            && buckets.Contains("Unverum", StringComparer.OrdinalIgnoreCase)
+            && entries.GroupBy(item => item.SourceBucket, StringComparer.OrdinalIgnoreCase).All(bucket => bucket.Count() == 1)
+            && entries.Select(item => Path.GetFileName(item.Path)).Distinct(StringComparer.OrdinalIgnoreCase).Count() == 1;
     }
 
     private static JsonNode Canonical(JsonNode node)

@@ -93,6 +93,146 @@
           <TextBlock FontSize="11" Foreground="{DynamicResource SparkWarningBrush}" TextWrapping="Wrap" Text="{Binding Notes}" />
         </StackPanel>
       </DataTemplate>
+      <DataTemplate x:Key="CloneCustomizationFieldTemplate">
+        <Border Margin="2" Padding="8" BorderBrush="{DynamicResource SparkBorderBrush}" BorderThickness="0,0,0,1">
+          <Grid>
+            <Grid.RowDefinitions>
+              <RowDefinition Height="Auto" />
+              <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="28" />
+              <ColumnDefinition Width="185" />
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <CheckBox VerticalAlignment="Center"
+                      ToolTip="{Binding Help}"
+                      IsChecked="{Binding IsIncluded}" />
+            <StackPanel Grid.Column="1" Margin="4,0,8,0" VerticalAlignment="Center">
+              <TextBlock FontWeight="SemiBold" Text="{Binding Label}" TextWrapping="Wrap" />
+              <TextBlock FontFamily="Consolas" FontSize="10" Foreground="{DynamicResource SparkMutedBrush}" Text="{Binding JsonName}" />
+            </StackPanel>
+            <Grid Grid.Column="2" VerticalAlignment="Center">
+              <DockPanel LastChildFill="True">
+                <DockPanel.Style>
+                  <Style TargetType="{x:Type DockPanel}">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                    <Style.Triggers>
+                      <DataTrigger Binding="{Binding IsCharacterId}" Value="True">
+                        <Setter Property="Visibility" Value="Visible" />
+                      </DataTrigger>
+                    </Style.Triggers>
+                  </Style>
+                </DockPanel.Style>
+                <Button DockPanel.Dock="Right"
+                        Padding="7,3"
+                        MinHeight="26"
+                        Content="Search donor…"
+                        ToolTip="Open the searchable character catalog and choose a donor by name or exact ID."
+                        CommandParameter="{Binding}"
+                        Command="{Binding DataContext.ChooseCloneFieldDonorCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" />
+                <Button DockPanel.Dock="Right"
+                        Padding="7,3"
+                        MinHeight="26"
+                        Content="Use base"
+                        CommandParameter="{Binding}"
+                        Command="{Binding DataContext.UseBaseForCloneFieldCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" />
+                <ComboBox IsEditable="True"
+                          IsTextSearchEnabled="True"
+                          StaysOpenOnEdit="True"
+                          TextSearch.TextPath="Label"
+                          DisplayMemberPath="Label"
+                          SelectedValuePath="Value"
+                          ToolTip="Type a character name or ID, choose from the list, or use Search donor."
+                          ItemsSource="{Binding DataContext.CharacterIdChoices, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                          SelectedValue="{Binding Value, UpdateSourceTrigger=PropertyChanged}" />
+              </DockPanel>
+              <CheckBox Content="Write enabled / true"
+                        ToolTip="{Binding Help}"
+                        IsChecked="{Binding BooleanValue}">
+                <CheckBox.Style>
+                  <Style TargetType="{x:Type CheckBox}" BasedOn="{StaticResource {x:Type CheckBox}}">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                    <Style.Triggers>
+                      <DataTrigger Binding="{Binding IsBoolean}" Value="True">
+                        <Setter Property="Visibility" Value="Visible" />
+                      </DataTrigger>
+                    </Style.Triggers>
+                  </Style>
+                </CheckBox.Style>
+              </CheckBox>
+              <ComboBox IsEditable="True"
+                        IsTextSearchEnabled="True"
+                        StaysOpenOnEdit="True"
+                        TextSearch.TextPath="SearchText"
+                        DisplayMemberPath="Label"
+                        SelectedValuePath="Value"
+                        ToolTip="Type an English description or exact Japanese key to jump to a known aura. Hover a choice for its complete description."
+                        ItemsSource="{Binding DataContext.AuraKeyChoices, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                        SelectedValue="{Binding Value, UpdateSourceTrigger=PropertyChanged}">
+                <ComboBox.ItemContainerStyle>
+                  <Style TargetType="{x:Type ComboBoxItem}" BasedOn="{StaticResource {x:Type ComboBoxItem}}">
+                    <Setter Property="ToolTip" Value="{Binding Description}" />
+                  </Style>
+                </ComboBox.ItemContainerStyle>
+                <ComboBox.Style>
+                  <Style TargetType="{x:Type ComboBox}" BasedOn="{StaticResource {x:Type ComboBox}}">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                    <Style.Triggers>
+                      <DataTrigger Binding="{Binding IsAuraKey}" Value="True">
+                        <Setter Property="Visibility" Value="Visible" />
+                      </DataTrigger>
+                    </Style.Triggers>
+                  </Style>
+                </ComboBox.Style>
+              </ComboBox>
+              <TextBox ToolTip="{Binding Help}" Text="{Binding Value, UpdateSourceTrigger=PropertyChanged}">
+                <TextBox.Style>
+                  <Style TargetType="{x:Type TextBox}" BasedOn="{StaticResource {x:Type TextBox}}">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                    <Style.Triggers>
+                      <MultiDataTrigger>
+                        <MultiDataTrigger.Conditions>
+                          <Condition Binding="{Binding IsText}" Value="True" />
+                          <Condition Binding="{Binding IsAuraKey}" Value="False" />
+                        </MultiDataTrigger.Conditions>
+                        <Setter Property="Visibility" Value="Visible" />
+                      </MultiDataTrigger>
+                    </Style.Triggers>
+                  </Style>
+                </TextBox.Style>
+              </TextBox>
+            </Grid>
+            <Button Grid.Column="3"
+                    Padding="7,3"
+                    MinHeight="26"
+                    Content="Clear"
+                    ToolTip="Omit this field from the clone recipe."
+                    CommandParameter="{Binding}"
+                    Command="{Binding DataContext.ClearCloneFieldCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" />
+            <ItemsControl Grid.Row="1"
+                          Grid.Column="1"
+                          Grid.ColumnSpan="3"
+                          Margin="4,7,0,0"
+                          ItemsSource="{Binding InlineOptions}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <WrapPanel />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <CheckBox Margin="0,0,18,3"
+                            Content="{Binding InlineLabel}"
+                            ToolTip="{Binding Help}"
+                            IsChecked="{Binding InlineEnabled}" />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </Grid>
+        </Border>
+      </DataTemplate>
       <Style x:Key="TaskPanelStyle" TargetType="{x:Type Border}">
         <Setter Property="Background" Value="{DynamicResource SparkSurfaceBrush}" />
         <Setter Property="BorderBrush" Value="{DynamicResource SparkBorderBrush}" />
@@ -114,7 +254,53 @@
     </ResourceDictionary>
   </FrameworkElement.Resources>
   <Grid Margin="12">
-    <Grid Visibility="{Binding IsTaskLauncherVisible, Converter={StaticResource BoolToVisibility}}">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="*" />
+    </Grid.RowDefinitions>
+    <Border Grid.Row="0"
+            Margin="0,0,0,8"
+            Padding="10"
+            Style="{DynamicResource CardBorderStyle}"
+            Visibility="{Binding HasLoadedJsonSource, Converter={StaticResource BoolToVisibility}}">
+      <DockPanel>
+        <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center">
+          <Button Content="Edit clone recipe"
+                  ToolTip="Prefill the Clone Wizard from the existing CreateCharacter recipe."
+                  Command="{Binding ImportLoadedCloneCommand}">
+            <Button.Style>
+              <Style TargetType="{x:Type Button}" BasedOn="{StaticResource {x:Type Button}}">
+                <Setter Property="Visibility" Value="Visible" />
+                <Style.Triggers>
+                  <DataTrigger Binding="{Binding CanImportLoadedClone}" Value="False">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                  </DataTrigger>
+                </Style.Triggers>
+              </Style>
+            </Button.Style>
+          </Button>
+          <Button Content="Edit connections"
+                  ToolTip="Open all detected transformation or fusion routes in the visual connection wizard."
+                  Command="{Binding ImportLoadedConnectionsCommand}">
+            <Button.Style>
+              <Style TargetType="{x:Type Button}" BasedOn="{StaticResource {x:Type Button}}">
+                <Setter Property="Visibility" Value="Visible" />
+                <Style.Triggers>
+                  <DataTrigger Binding="{Binding CanImportLoadedConnections}" Value="False">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                  </DataTrigger>
+                </Style.Triggers>
+              </Style>
+            </Button.Style>
+          </Button>
+        </WrapPanel>
+        <StackPanel>
+          <TextBlock FontWeight="SemiBold" Text="{Binding LoadedJsonSourceLabel}" />
+          <TextBlock Foreground="{DynamicResource SparkMutedBrush}" Text="{Binding LoadedJsonSummary}" TextWrapping="Wrap" />
+        </StackPanel>
+      </DockPanel>
+    </Border>
+    <Grid Grid.Row="1" Visibility="{Binding IsTaskLauncherVisible, Converter={StaticResource BoolToVisibility}}">
       <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <StackPanel MaxWidth="1180" HorizontalAlignment="Center">
           <TextBlock HorizontalAlignment="Center" FontSize="30" FontWeight="SemiBold" Text="What would you like to build?" />
@@ -167,7 +353,7 @@
         </StackPanel>
       </ScrollViewer>
     </Grid>
-    <Grid Visibility="{Binding IsWorkflowVisible, Converter={StaticResource BoolToVisibility}}">
+    <Grid Grid.Row="1" Visibility="{Binding IsWorkflowVisible, Converter={StaticResource BoolToVisibility}}">
       <Grid.RowDefinitions>
         <RowDefinition Height="Auto" />
         <RowDefinition Height="*" />
@@ -218,7 +404,21 @@
               </DockPanel>
             </StackPanel>
             <StackPanel Visibility="{Binding IsGuidedStep3, Converter={StaticResource BoolToVisibility}}">
-              <TextBlock Margin="0,4,0,8" Foreground="{DynamicResource SparkMutedBrush}" Text="Choose what belongs in the initial clone recipe. You can customize the new character further on the next screen." TextWrapping="Wrap" />
+              <TextBlock Margin="0,4,0,8" Foreground="{DynamicResource SparkMutedBrush}" Text="Every clone receives the complete base-character recipe. Optionally replace individual donors before adding it to the build." TextWrapping="Wrap" />
+              <Border MaxWidth="920" Margin="0,0,0,10" Padding="12" Background="{DynamicResource SparkSubtleBrush}" CornerRadius="6">
+                <StackPanel>
+                  <RadioButton GroupName="CloneMode"
+                               Content="Keep the complete base copy"
+                               ToolTip="Writes the complete clone recipe with every required donor field pointing to the base character."
+                               IsChecked="{Binding CloneWholeCharacter}" />
+                  <RadioButton GroupName="CloneMode"
+                               Content="Choose what to customize"
+                               ToolTip="Keeps the complete base recipe and replaces only the donor fields selected below."
+                               IsChecked="{Binding CloneSelectiveCharacter}" />
+                  <TextBlock Margin="3,4,3,0" Foreground="{DynamicResource SparkMutedBrush}" Text="{Binding CloneModeSummary}" TextWrapping="Wrap" />
+                  <TextBlock Margin="3,4,3,0" Foreground="{DynamicResource SparkMutedBrush}" Text="{Binding CloneAssetDefaultsSummary}" TextWrapping="Wrap" />
+                </StackPanel>
+              </Border>
               <UniformGrid MaxWidth="680" HorizontalAlignment="Stretch" Columns="2">
                 <StackPanel Margin="6">
                   <TextBlock Style="{StaticResource SectionLabelStyle}" Text="DP rating (1–10)" />
@@ -228,12 +428,144 @@
                 <StackPanel Margin="6">
                   <CheckBox Content="Clone costumes" ToolTip="Copies the base character's costume setup into the clone recipe." IsChecked="{Binding CloneCostumes}" />
                   <CheckBox Content="Clone items" ToolTip="Copies the base character's item/customization setup into the clone recipe." IsChecked="{Binding CloneItems}" />
-                  <TextBlock Style="{StaticResource FieldHelpStyle}" Text="Complete clone emits its required native setup together; optional blank values remain omitted." />
+                  <TextBlock Style="{StaticResource FieldHelpStyle}" Text="Clone recipes retain explicit blank and false fields when the known-good complete format requires them." />
                 </StackPanel>
               </UniformGrid>
+              <Border MaxWidth="1040"
+                      Margin="0,10,0,0"
+                      Padding="12"
+                      Background="{DynamicResource SparkSubtleBrush}"
+                      BorderBrush="{DynamicResource SparkWarningBrush}"
+                      BorderThickness="2"
+                      CornerRadius="6"
+                      Visibility="{Binding RequiresManualCloneAssetPaths, Converter={StaticResource BoolToVisibility}}">
+                <StackPanel>
+                  <TextBlock Foreground="{DynamicResource SparkWarningBrush}"
+                             FontWeight="Bold"
+                             Text="Mod-character clone: manual assets required"
+                             TextWrapping="Wrap" />
+                  <TextBlock Margin="0,3,0,8"
+                             Foreground="{DynamicResource SparkMutedBrush}"
+                             Text="Custom character asset names are not predictable. Supply every existing /Game object path below; SparkForge will stop the clone if any are missing."
+                             TextWrapping="Wrap" />
+                  <UniformGrid Columns="2">
+                    <StackPanel Margin="5">
+                      <TextBlock Style="{StaticResource SectionLabelStyle}" Text="Costume item icon" />
+                      <TextBox ToolTip="Existing costume item thumbnail object path." Text="{Binding IconPath}" />
+                    </StackPanel>
+                    <StackPanel Margin="5">
+                      <TextBlock Style="{StaticResource SectionLabelStyle}" Text="BPCHR model" />
+                      <TextBox ToolTip="Existing mod character BPCHR object path." Text="{Binding CostumePath}" />
+                    </StackPanel>
+                    <StackPanel Margin="5">
+                      <TextBlock Style="{StaticResource SectionLabelStyle}" Text="1P face chip" />
+                      <TextBox ToolTip="Existing 1P face-chip object path." Text="{Binding CloneFaceChip1P}" />
+                    </StackPanel>
+                    <StackPanel Margin="5">
+                      <TextBlock Style="{StaticResource SectionLabelStyle}" Text="1P character-select portrait" />
+                      <TextBox ToolTip="Existing 1P character-select portrait object path." Text="{Binding CloneFaceChipCharacterSelect1P}" />
+                    </StackPanel>
+                    <StackPanel Margin="5">
+                      <TextBlock Style="{StaticResource SectionLabelStyle}" Text="2P face chip" />
+                      <TextBox ToolTip="Existing 2P face-chip object path." Text="{Binding CloneFaceChip2P}" />
+                    </StackPanel>
+                    <StackPanel Margin="5">
+                      <TextBlock Style="{StaticResource SectionLabelStyle}" Text="2P character-select portrait" />
+                      <TextBox ToolTip="Existing 2P character-select portrait object path." Text="{Binding CloneFaceChipCharacterSelect2P}" />
+                    </StackPanel>
+                    <StackPanel Margin="5">
+                      <TextBlock Style="{StaticResource SectionLabelStyle}" Text="Transformation icon" />
+                      <TextBox ToolTip="Existing character-form icon object path." Text="{Binding CloneTransformationIcon}" />
+                    </StackPanel>
+                    <StackPanel Margin="5">
+                      <TextBlock Style="{StaticResource SectionLabelStyle}" Text="English voice audio" />
+                      <TextBox ToolTip="Existing English battle-voice object path." Text="{Binding AudioEnglish}" />
+                    </StackPanel>
+                    <StackPanel Margin="5">
+                      <TextBlock Style="{StaticResource SectionLabelStyle}" Text="Japanese voice audio" />
+                      <TextBox ToolTip="Existing Japanese battle-voice object path." Text="{Binding AudioJapanese}" />
+                    </StackPanel>
+                    <StackPanel Margin="5">
+                      <TextBlock Style="{StaticResource SectionLabelStyle}" Text="Sound-effects audio" />
+                      <TextBox ToolTip="Existing battle sound-effects object path." Text="{Binding AudioSfx}" />
+                    </StackPanel>
+                  </UniformGrid>
+                </StackPanel>
+              </Border>
+              <GroupBox MaxWidth="1040"
+                        Margin="0,10,0,0"
+                        Header="Entrance and character-select animations"
+                        Visibility="{Binding CloneSelectiveCharacter, Converter={StaticResource BoolToVisibility}}">
+                <Grid Margin="8">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="12" />
+                    <ColumnDefinition Width="*" />
+                  </Grid.ColumnDefinitions>
+                  <StackPanel>
+                    <TextBlock FontWeight="SemiBold" Text="Intro / start-battle animation" />
+                    <TextBlock Margin="0,2,0,5"
+                               Foreground="{DynamicResource SparkMutedBrush}"
+                               Text="{Binding IntroAnimationDonor.Name, TargetNullValue=Keep base character}"
+                               TextWrapping="Wrap" />
+                    <WrapPanel>
+                      <Button CommandParameter="IntroAnimation"
+                              Content="Choose donor"
+                              ToolTip="Choose the character whose IntroAnimation the clone uses."
+                              Command="{Binding PickCharacterCommand}" />
+                      <Button CommandParameter="IntroAnimation"
+                              Content="Use base"
+                              ToolTip="Keep the base character's start-battle animation."
+                              Command="{Binding ClearCustomizeDonorCommand}" />
+                    </WrapPanel>
+                  </StackPanel>
+                  <StackPanel Grid.Column="2">
+                    <TextBlock FontWeight="SemiBold" Text="Character-select screen animation" />
+                    <TextBlock Margin="0,2,0,5"
+                               Foreground="{DynamicResource SparkMutedBrush}"
+                               Text="{Binding CharacterSelectAnimationDonor.Name, TargetNullValue=Keep base character}"
+                               TextWrapping="Wrap" />
+                    <WrapPanel>
+                      <Button CommandParameter="CharacterSelectAnimation"
+                              Content="Choose donor"
+                              ToolTip="Choose the character whose SetUIData.CharacterSelectAnimation the clone uses."
+                              Command="{Binding PickCharacterCommand}" />
+                      <Button CommandParameter="CharacterSelectAnimation"
+                              Content="Use base"
+                              ToolTip="Keep the base character's character-select animation."
+                              Command="{Binding ClearCustomizeDonorCommand}" />
+                    </WrapPanel>
+                  </StackPanel>
+                </Grid>
+              </GroupBox>
+              <TabControl MaxWidth="1040"
+                          Margin="0,10,0,0"
+                          Visibility="{Binding CloneSelectiveCharacter, Converter={StaticResource BoolToVisibility}}">
+                <TabItem Header="Animations &amp; behavior">
+                  <ItemsControl ItemTemplate="{StaticResource CloneCustomizationFieldTemplate}" ItemsSource="{Binding CloneAnimationFields}" />
+                </TabItem>
+                <TabItem Header="Moves">
+                  <StackPanel>
+                    <Border Margin="6"
+                            Padding="8"
+                            Background="{DynamicResource SparkSubtleBrush}"
+                            BorderBrush="{DynamicResource SparkWarningBrush}"
+                            BorderThickness="1"
+                            CornerRadius="5">
+                      <TextBlock Foreground="{DynamicResource SparkWarningBrush}"
+                                 Text="DLC and modded move donors are experimental and hit or miss. Incompatible combinations can fall back to the clone source's move or another move, especially for Ultimate substitutions. SparkForge cannot prove asset compatibility from JSON; always test these donors in game."
+                                 TextWrapping="Wrap" />
+                    </Border>
+                    <ItemsControl ItemTemplate="{StaticResource CloneCustomizationFieldTemplate}" ItemsSource="{Binding CloneMoveFields}" />
+                  </StackPanel>
+                </TabItem>
+                <TabItem Header="Aura, stats &amp; flags">
+                  <ItemsControl ItemTemplate="{StaticResource CloneCustomizationFieldTemplate}" ItemsSource="{Binding CloneAuraDataFields}" />
+                </TabItem>
+              </TabControl>
               <DockPanel Margin="0,14,0,0">
                 <Button DockPanel.Dock="Left" Content="Back" Command="{Binding GuidedBackCommand}" />
-                <Button DockPanel.Dock="Right" Padding="24,9" Content="Create clone section" Command="{Binding GuidedNextCommand}" />
+                <Button DockPanel.Dock="Right" Padding="24,9" Content="Add clone to build" Command="{Binding GuidedNextCommand}" />
               </DockPanel>
             </StackPanel>
             <StackPanel Visibility="{Binding IsGuidedStep4, Converter={StaticResource BoolToVisibility}}">
@@ -305,7 +637,7 @@
                 <UniformGrid Columns="2">
                   <Border Margin="3" Padding="9" Style="{DynamicResource CardBorderStyle}">
                     <StackPanel>
-                      <TextBlock FontWeight="SemiBold" Text="Skill 1" ToolTip="Copies a donor into CustomizeCharacter.Skill1." />
+                      <TextBlock FontWeight="SemiBold" Text="Skill 1 · D-pad Up / Down" ToolTip="Copies a donor into CustomizeCharacter.Skill1. Controller: D-pad Up or Down." />
                       <TextBlock Text="{Binding Skill1Donor.Name, TargetNullValue=Not selected}" TextWrapping="Wrap" />
                       <TextBlock FontFamily="Consolas" FontSize="11" Text="{Binding Skill1Donor.Id}" />
                       <WrapPanel>
@@ -319,7 +651,7 @@
                   </Border>
                   <Border Margin="3" Padding="9" Style="{DynamicResource CardBorderStyle}">
                     <StackPanel>
-                      <TextBlock FontWeight="SemiBold" Text="Skill 2" ToolTip="Copies a donor into CustomizeCharacter.Skill2." />
+                      <TextBlock FontWeight="SemiBold" Text="Skill 2 · D-pad Left / Right" ToolTip="Copies a donor into CustomizeCharacter.Skill2. Controller: D-pad Left or Right." />
                       <TextBlock Text="{Binding Skill2Donor.Name, TargetNullValue=Not selected}" TextWrapping="Wrap" />
                       <TextBlock FontFamily="Consolas" FontSize="11" Text="{Binding Skill2Donor.Id}" />
                       <WrapPanel>
@@ -333,7 +665,7 @@
                   </Border>
                   <Border Margin="3" Padding="9" Style="{DynamicResource CardBorderStyle}">
                     <StackPanel>
-                      <TextBlock FontWeight="SemiBold" Text="Blast 1" ToolTip="Copies a donor into CustomizeCharacter.Blast1." />
+                      <TextBlock FontWeight="SemiBold" Text="Blast 1 · Square / X" ToolTip="Copies a donor into CustomizeCharacter.Blast1. Controller: Square on PlayStation or X on Xbox." />
                       <TextBlock Text="{Binding Blast1Donor.Name, TargetNullValue=Not selected}" TextWrapping="Wrap" />
                       <TextBlock FontFamily="Consolas" FontSize="11" Text="{Binding Blast1Donor.Id}" />
                       <WrapPanel>
@@ -350,7 +682,7 @@
                   </Border>
                   <Border Margin="3" Padding="9" Style="{DynamicResource CardBorderStyle}">
                     <StackPanel>
-                      <TextBlock FontWeight="SemiBold" Text="Blast 2" ToolTip="Copies a donor into CustomizeCharacter.Blast2." />
+                      <TextBlock FontWeight="SemiBold" Text="Blast 2 · Triangle / Y" ToolTip="Copies a donor into CustomizeCharacter.Blast2. Controller: Triangle on PlayStation or Y on Xbox." />
                       <TextBlock Text="{Binding Blast2Donor.Name, TargetNullValue=Not selected}" TextWrapping="Wrap" />
                       <TextBlock FontFamily="Consolas" FontSize="11" Text="{Binding Blast2Donor.Id}" />
                       <WrapPanel>
@@ -393,25 +725,79 @@
               <StackPanel>
                 <TextBlock Style="{StaticResource SectionLabelStyle}" Text="Regular aura donor" />
                 <DockPanel>
-                  <Button DockPanel.Dock="Right" CommandParameter="AuraFx" Content="Browse" Command="{Binding PickCharacterCommand}" />
-                  <ComboBox DisplayMemberPath="Label" SelectedValuePath="Value" IsTextSearchEnabled="True" TextSearch.TextPath="Label" ItemsSource="{Binding CharacterIdChoices}" SelectedValue="{Binding AuraFx}" />
+                  <Button DockPanel.Dock="Right"
+                          CommandParameter="AuraFx"
+                          Content="Search catalog…"
+                          ToolTip="Search every visible character by name or exact ID."
+                          Command="{Binding PickCharacterCommand}" />
+                  <ComboBox IsEditable="True"
+                            IsTextSearchEnabled="True"
+                            StaysOpenOnEdit="True"
+                            TextSearch.TextPath="Label"
+                            DisplayMemberPath="Label"
+                            SelectedValuePath="Value"
+                            ToolTip="Type a character name or ID, choose from the list, or open Search catalog."
+                            ItemsSource="{Binding CharacterIdChoices}"
+                            SelectedValue="{Binding AuraFx}" />
                 </DockPanel>
-                <TextBlock Style="{StaticResource FieldHelpStyle}" Text="Copies AuraFX from a known catalog character." />
+                <TextBlock Style="{StaticResource FieldHelpStyle}" Text="Copies AuraFX from a known catalog character. Type to jump through the list or use Search catalog for filtered results." />
                 <TextBlock Style="{StaticResource SectionLabelStyle}" Text="Kaioken aura donor" />
                 <DockPanel>
-                  <Button DockPanel.Dock="Right" CommandParameter="KaiokenAura" Content="Browse" Command="{Binding PickCharacterCommand}" />
-                  <ComboBox DisplayMemberPath="Label" SelectedValuePath="Value" IsTextSearchEnabled="True" TextSearch.TextPath="Label" ItemsSource="{Binding CharacterIdChoices}" SelectedValue="{Binding KaiokenAura}" />
+                  <Button DockPanel.Dock="Right"
+                          CommandParameter="KaiokenAura"
+                          Content="Search catalog…"
+                          ToolTip="Search every visible character by name or exact ID."
+                          Command="{Binding PickCharacterCommand}" />
+                  <ComboBox IsEditable="True"
+                            IsTextSearchEnabled="True"
+                            StaysOpenOnEdit="True"
+                            TextSearch.TextPath="Label"
+                            DisplayMemberPath="Label"
+                            SelectedValuePath="Value"
+                            ToolTip="Type a character name or ID, choose from the list, or open Search catalog."
+                            ItemsSource="{Binding CharacterIdChoices}"
+                            SelectedValue="{Binding KaiokenAura}" />
                 </DockPanel>
                 <TextBlock Style="{StaticResource FieldHelpStyle}" Text="Copies KaiokenAura from a known catalog character." />
                 <CheckBox Content="Use donor base aura for Kaioken" ToolTip="Writes GetBaseAuraForKaiokenAura." IsChecked="{Binding GetBaseAuraForKaiokenAura}" />
               </StackPanel>
               <StackPanel>
                 <TextBlock Style="{StaticResource SectionLabelStyle}" Text="Battle always-aura key" />
-                <ComboBox IsEditable="True" ItemsSource="{Binding AuraKeyChoices}" Text="{Binding BattleAuraKey, UpdateSourceTrigger=PropertyChanged}" />
-                <TextBlock Style="{StaticResource FieldHelpStyle}" Text="Optional loader key used while in battle. The available field guide names this field but does not define an authoritative key list; enter only a key confirmed for the intended setup." />
+                <ComboBox IsEditable="True"
+                          IsTextSearchEnabled="True"
+                          StaysOpenOnEdit="True"
+                          TextSearch.TextPath="SearchText"
+                          DisplayMemberPath="Label"
+                          SelectedValuePath="Value"
+                          MaxDropDownHeight="420"
+                          ToolTip="Type an English description or exact Japanese key to jump to a known aura. Hover a choice for its complete description."
+                          ItemsSource="{Binding AuraKeyChoices}"
+                          SelectedValue="{Binding BattleAuraKey}">
+                  <ComboBox.ItemContainerStyle>
+                    <Style TargetType="{x:Type ComboBoxItem}" BasedOn="{StaticResource {x:Type ComboBoxItem}}">
+                      <Setter Property="ToolTip" Value="{Binding Description}" />
+                    </Style>
+                  </ComboBox.ItemContainerStyle>
+                </ComboBox>
+                <TextBlock Style="{StaticResource FieldHelpStyle}" Text="{Binding BattleAuraDescription}" />
                 <TextBlock Style="{StaticResource SectionLabelStyle}" Text="General always-aura key" />
-                <ComboBox IsEditable="True" ItemsSource="{Binding AuraKeyChoices}" Text="{Binding AlwaysAuraKey, UpdateSourceTrigger=PropertyChanged}" />
-                <TextBlock Style="{StaticResource FieldHelpStyle}" Text="Optional general always-aura key. Previously entered verified keys appear in this drop-down." />
+                <ComboBox IsEditable="True"
+                          IsTextSearchEnabled="True"
+                          StaysOpenOnEdit="True"
+                          TextSearch.TextPath="SearchText"
+                          DisplayMemberPath="Label"
+                          SelectedValuePath="Value"
+                          MaxDropDownHeight="420"
+                          ToolTip="Type an English description or exact Japanese key to jump to a known aura. Hover a choice for its complete description."
+                          ItemsSource="{Binding AuraKeyChoices}"
+                          SelectedValue="{Binding AlwaysAuraKey}">
+                  <ComboBox.ItemContainerStyle>
+                    <Style TargetType="{x:Type ComboBoxItem}" BasedOn="{StaticResource {x:Type ComboBoxItem}}">
+                      <Setter Property="ToolTip" Value="{Binding Description}" />
+                    </Style>
+                  </ComboBox.ItemContainerStyle>
+                </ComboBox>
+                <TextBlock Style="{StaticResource FieldHelpStyle}" Text="{Binding AlwaysAuraDescription}" />
               </StackPanel>
             </UniformGrid>
           </StackPanel>
@@ -612,7 +998,7 @@
           </StackPanel>
         </Border>
         <Border Style="{StaticResource TaskPanelStyle}" AutomationProperties.Name="Transformation Chain visual graph task view" Visibility="{Binding IsGraph, Converter={StaticResource BoolToVisibility}}">
-          <Grid MinHeight="680" DataContext="{Binding Graph}">
+          <Grid MinHeight="520" DataContext="{Binding Graph}">
             <Grid.RowDefinitions>
               <RowDefinition Height="Auto" />
               <RowDefinition Height="*" />
@@ -622,9 +1008,9 @@
               <DockPanel Margin="0,0,0,8">
                 <Button DockPanel.Dock="Right" Content="{Binding AdvancedGraphButtonLabel}" Command="{Binding ToggleAdvancedGraphCommand}" />
                 <StackPanel>
-                  <TextBlock FontSize="20" FontWeight="SemiBold" Text="Transformation Chain Wizard" />
+                  <TextBlock FontSize="20" FontWeight="SemiBold" Text="{Binding WizardTitle}" />
                   <TextBlock Margin="0,3,0,0" Foreground="{DynamicResource SparkAccentBrush}" FontWeight="SemiBold" Text="{Binding WizardProgressLabel}" />
-                  <TextBlock Style="{StaticResource FieldHelpStyle}" Text="Build one clear route at a time. SparkForge keeps the starting character pinned, checks conflicts as options change, and shows every ending character before export." />
+                  <TextBlock Style="{StaticResource FieldHelpStyle}" Text="{Binding WizardDescription}" />
                 </StackPanel>
               </DockPanel>
 
@@ -741,6 +1127,36 @@
                     <TextBlock Style="{StaticResource SectionLabelStyle}" Text="Slot / controller button" ToolTip="Supported SlotNumber values are 0–3." />
                     <ComboBox DisplayMemberPath="Label" SelectedValuePath="Value" ItemsSource="{Binding Slots}" SelectedValue="{Binding SelectedEdge.Slot}" DropDownOpened="GraphEdgeEditBeginning" SelectionChanged="GraphEdgeFieldChanged" />
                   </StackPanel>
+                </UniformGrid>
+                <Border Margin="3,5" Padding="9" Background="{DynamicResource SparkSubtleBrush}" CornerRadius="5">
+                  <Grid>
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="*" />
+                      <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel>
+                      <TextBlock FontWeight="SemiBold" Text="{Binding SelectedEdge.SlotRecommendation.Message}" TextWrapping="Wrap" />
+                      <TextBlock Margin="0,2,0,0"
+                                 FontSize="11"
+                                 Foreground="{DynamicResource SparkMutedBrush}"
+                                 Text="Choose a panel/slot above, apply the smart fix, or acknowledge an indexed warning."
+                                 TextWrapping="Wrap" />
+                      <CheckBox Margin="0,4,0,0"
+                                Content="Ignore this indexed warning and continue"
+                                ToolTip="A collision inside this chain still blocks export."
+                                IsChecked="{Binding SelectedEdgeConflictOverrideApproved}"
+                                Visibility="{Binding SelectedEdgeHasKnownConflict, Converter={StaticResource BoolToVisibility}}" />
+                    </StackPanel>
+                    <WrapPanel Grid.Column="1"
+                               Margin="10,0,0,0"
+                               VerticalAlignment="Center"
+                               DataContext="{Binding DataContext, RelativeSource={RelativeSource AncestorType=UserControl}}">
+                      <Button Content="Apply smart fix" Command="{Binding UseGraphRecommendationCommand}" CommandParameter="{Binding Graph.SelectedEdge}" />
+                      <Button Content="Check again" Command="{Binding RecommendGraphSlotCommand}" CommandParameter="{Binding Graph.SelectedEdge}" />
+                    </WrapPanel>
+                  </Grid>
+                </Border>
+                <UniformGrid Columns="2">
                   <StackPanel Margin="3">
                     <TextBlock Style="{StaticResource SectionLabelStyle}" Text="Animation to copy" />
                     <ComboBox DisplayMemberPath="Label" SelectedValuePath="Value" ItemsSource="{Binding Animations}" SelectedValue="{Binding SelectedEdge.AnimationSelection}" DropDownOpened="GraphEdgeEditBeginning" SelectionChanged="GraphEdgeFieldChanged" />
@@ -790,15 +1206,6 @@
                       <TextBlock Foreground="{DynamicResource SparkMutedBrush}" Text="{Binding RevertGuidance}" TextWrapping="Wrap" />
                     </StackPanel>
                   </DockPanel>
-                </Border>
-                <Border Margin="3,5" Padding="9" Background="{DynamicResource SparkSubtleBrush}" CornerRadius="5">
-                  <StackPanel>
-                    <TextBlock FontWeight="SemiBold" Text="{Binding SelectedEdge.SlotRecommendation.Message}" TextWrapping="Wrap" />
-                    <WrapPanel DataContext="{Binding DataContext, RelativeSource={RelativeSource AncestorType=UserControl}}">
-                      <Button Content="Recheck conflict" Command="{Binding RecommendGraphSlotCommand}" CommandParameter="{Binding Graph.SelectedEdge}" />
-                      <Button Content="Use suggested free slot" Command="{Binding UseGraphRecommendationCommand}" CommandParameter="{Binding Graph.SelectedEdge}" />
-                    </WrapPanel>
-                  </StackPanel>
                 </Border>
                 <TextBlock Foreground="{DynamicResource SparkDangerBrush}" FontWeight="SemiBold" Text="{Binding SelectedSlotStatus}" TextWrapping="Wrap" Visibility="{Binding SelectedEdgeHasUnsupportedSlot, Converter={StaticResource BoolToVisibility}}" />
                 <WrapPanel>
@@ -1149,7 +1556,9 @@
               <StackPanel>
                 <TextBlock Style="{StaticResource SectionLabelStyle}" Text="Ability slot" />
                 <ComboBox ItemsSource="{Binding AdditionalBlastAbilities}" SelectedItem="{Binding AbilityChoice}" />
-                <TextBlock Style="{StaticResource FieldHelpStyle}" Text="The target ability slot that will receive the copied blast." />
+                <TextBlock Style="{StaticResource FieldHelpStyle}"
+                           Text="Blast 1 = Square/X; Blast 2 = Triangle/Y; Skill 1 = D-pad Up/Down; Skill 2 = D-pad Left/Right."
+                           TextWrapping="Wrap" />
               </StackPanel>
               <StackPanel>
                 <TextBlock Style="{StaticResource SectionLabelStyle}" Text="Buff trigger" />
@@ -1180,7 +1589,9 @@
                   <StackPanel>
                     <TextBlock Style="{StaticResource SectionLabelStyle}" Text="Existing ability slot" />
                     <ComboBox ItemsSource="{Binding PersonalizeAbilities}" SelectedItem="{Binding PersonalizeAbility}" />
-                    <TextBlock Style="{StaticResource FieldHelpStyle}" Text="The target's existing ability to rename or recost." />
+                    <TextBlock Style="{StaticResource FieldHelpStyle}"
+                               Text="Blast1 = Square/X; Blast2 = Triangle/Y; Skill1 = D-pad Up/Down; Skill2 = D-pad Left/Right."
+                               TextWrapping="Wrap" />
                   </StackPanel>
                   <StackPanel>
                     <TextBlock Style="{StaticResource SectionLabelStyle}" Text="New display name" />
@@ -1202,6 +1613,9 @@
                   <StackPanel>
                     <TextBlock Style="{StaticResource SectionLabelStyle}" Text="Existing ability slot" />
                     <ComboBox ItemsSource="{Binding PersonalizeAbilities}" SelectedItem="{Binding SecondPersonalizeAbility}" />
+                    <TextBlock Style="{StaticResource FieldHelpStyle}"
+                               Text="Blast1 = Square/X; Blast2 = Triangle/Y; Skill1 = D-pad Up/Down; Skill2 = D-pad Left/Right."
+                               TextWrapping="Wrap" />
                   </StackPanel>
                   <StackPanel>
                     <TextBlock Style="{StaticResource SectionLabelStyle}" Text="New display name" />
@@ -1382,8 +1796,8 @@
                 <TextBlock Style="{StaticResource SectionLabelStyle}" Text="Destination type" />
                 <ComboBox ItemsSource="{Binding ExportKinds}" SelectedItem="{Binding ExportKind}" />
               </StackPanel>
-              <StackPanel>
-                <TextBlock Style="{StaticResource SectionLabelStyle}" Text="Package name" />
+              <StackPanel Visibility="{Binding IsPackageExport, Converter={StaticResource BoolToVisibility}}">
+                <TextBlock Style="{StaticResource SectionLabelStyle}" Text="Package folder name" />
                 <TextBox Text="{Binding ExportPackageName}" />
               </StackPanel>
               <StackPanel>
@@ -1402,7 +1816,12 @@
             <WrapPanel HorizontalAlignment="Right">
               <Button Content="Preview generated JSON" Command="{Binding PreviewCommand}" />
               <Button Content="Preview export operations" Command="{Binding PreviewExportCommand}" />
-              <Button Padding="24,9" FontSize="16" FontWeight="SemiBold" Content="Export…" Click="OpenExportClick" />
+              <Button Padding="24,9"
+                      FontSize="16"
+                      FontWeight="SemiBold"
+                      Content="Export"
+                      Command="{Binding ExportCommand}"
+                      ToolTip="Validate, request any required overwrite or live-write confirmation, then export through the verified backup pipeline." />
             </WrapPanel>
             <TextBlock Margin="0,6,0,0" TextWrapping="Wrap" Text="{Binding Status}" />
           </StackPanel>

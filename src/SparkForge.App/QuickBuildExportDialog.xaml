@@ -22,8 +22,14 @@
         </Grid.RowDefinitions>
         <TextBlock VerticalAlignment="Center" Text="Destination type" />
         <ComboBox Grid.Column="1" ItemsSource="{Binding ExportKinds}" SelectedItem="{Binding ExportKind}" />
-        <TextBlock Grid.Row="1" VerticalAlignment="Center" Text="Package name" />
-        <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding ExportPackageName}" />
+        <TextBlock Grid.Row="1"
+                   VerticalAlignment="Center"
+                   Text="Package folder name"
+                   Visibility="{Binding IsPackageExport, Converter={StaticResource BoolToVisibility}}" />
+        <TextBox Grid.Row="1"
+                 Grid.Column="1"
+                 Text="{Binding ExportPackageName}"
+                 Visibility="{Binding IsPackageExport, Converter={StaticResource BoolToVisibility}}" />
         <TextBlock Grid.Row="2" VerticalAlignment="Center" Text="JSON filename" />
         <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding ExportJsonName}" />
         <TextBlock Grid.Row="3" VerticalAlignment="Center" Text="Exact destination" />

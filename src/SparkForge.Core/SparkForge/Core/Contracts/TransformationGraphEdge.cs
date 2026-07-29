@@ -60,5 +60,7 @@ public sealed class TransformationGraphEdge
 
     public bool ExperimentalSlotConfirmed { get; set; }
 
+    public bool ConflictOverrideApproved { get; set; }
+
     public SlotRecommendationResult? SlotRecommendation { get; set; }
 }

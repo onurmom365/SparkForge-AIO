@@ -32,7 +32,24 @@ The first post-recovery release-polish batch now addresses these reported usabil
 - Customize Character exposes the documented intro/select animation, Skill 1/2, Blast 1/2, Ultimate, and cross-slot substitution fields as sparse choices;
 - text now inherits selected/hovered control foregrounds, and button, combo item, and tab states use theme-aware contrast.
 - associated character references now show source filenames and can load complete transformation JSON documents directly into the Chain Wizard without writing to disk;
+- portrait resolution now requires a complete character-ID match, preventing mod IDs such as `S_0000_11_...` from overriding vanilla `0000_11`;
+- imported support-character connections are labeled as fusion connections while retaining the graph-backed editor needed to preserve reciprocal entries and unrelated JSON;
+- conflict occupancy is keyed by exact source character, support/partner context, panel, and slot; exact Direct/Unverum mirrors are excluded while editing their source route;
+- diagnostics ignore non-ZeroSpark JSON, collapse mirror copies and repeated coordinate rows, and distinguish same-file errors from potential cross-file findings;
+- CSS Organizer fields are read case-insensitively, normal CSS mod characters retain their configured name/order and remain visible, the CSS-hidden preference persists, and JSON-only utility IDs cannot manufacture roster rows;
+- the previous combined hidden/unidentified preference migrates once to the new CSS-hidden-off default so existing preview settings do not keep hidden CSS characters visible accidentally;
+- Chain Wizard **Start new** clears both the combined session and graph, branches begin at the next clockwise slot, and indexed collisions offer an inline smart fix, manual choice, or explicit acknowledgement;
+- Diagnostics can preview and approve one exact conflict repair at a time, create a backup before overwrite, and restore the last backup; no bulk or implicit write is performed;
 - the character catalog can sort by name, ID, or Vanilla/DLC/Mod roster classification;
+- catalog and picker sorting now use one field choice plus an ascending/descending toggle, and high-value searches have one-click clear controls;
+- Clone asks whether to keep the complete base copy or customize selected donors; both modes write the complete known-good clone baseline in one group, official-character model/UI/audio paths are generated from the base ID, and mod-base clones require explicit manual asset paths;
+- Diagnostics groups slot collisions by exact source character ID, with portrait/initials, per-character counts, reasons, and the existing guarded one-file repair;
+- aura and clone donor fields expose type-to-search choices plus the filtered character picker; always-aura choices now contain the complete 31-key reference with exact Japanese keys, English effect descriptions, uncertainty notes, and no unsupported level-5 entry; clone modifier flags sit beside their parent move, and clone customization has one page scrollbar;
+- the eight known accessory IDs are searchable in the Field Guide with development-only entries clearly marked, while automatic `SetAccesory` filling remains disabled until a known-good fixture proves whether the IDs belong in `ItemID` or `AccesoryCall`; stage and BGM lists remain reference-only because the documented action schema exposes no supported writer for them;
+- Duplicates and Transform Map diagnostics now explain their scope and show selected-entry files, reasons, route direction, coordinates, costs, and donor/support details;
 - imported connection packs can be extended while unrelated groups, unknown actions, and unknown fields remain preserved.
+- loaded JSON now has a guided continuation entry point: unambiguous clone, transformation, and fusion recipes route automatically; mixed files present explicit clone-versus-connections choices; clone entry names and unknown fields remain intact during in-memory editing; the loaded filename also seeds the package/build name for overwrite export;
+- clone intro and character-select animations are adjacent in the initial clone process and emit to `CustomizeCharacter` and `SetUIData` respectively; common move fields show their PlayStation/Xbox button mappings;
+- DLC and modded move donors are labeled experimental and hit or miss because JSON can express the donor ID but cannot prove runtime asset compatibility or prevent fallback to the clone source or another move.
 
 Portraits inside every Advanced graph node remain a separate follow-up; the default wizard uses a compact route map and explicit terminal-result selection instead.

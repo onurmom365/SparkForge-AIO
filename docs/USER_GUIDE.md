@@ -15,15 +15,26 @@ This guide describes the native SparkForge interface and the choices that most o
 Open **Settings** and review discovered paths. ZeroSpark-compatible JSON work does not require every optional integration.
 
 - CSS Organizer and Character Renderer paths enrich names and portraits.
+- Portrait filenames must match the complete character ID, either directly (`0000_11.png`) or after a supported icon prefix (`CSSIconP1_0000_11.png`). A mod ID that merely contains a vanilla ID is never used as that vanilla character's portrait.
 - DP Editor enables the guarded DP workflow.
 - Unverum enables its package destination.
 - Exact manual character IDs remain available when an optional catalog or image source is absent.
 
 Configure only integrations you use, then refresh the character catalog and JSON index.
 
+## Browse the character catalog
+
+SparkForge builds the selectable roster from the embedded Vanilla/DLC catalog, the configured normal/hidden/chrono CSS Organizer catalogs, and an optional explicit custom catalog. CSS field names are matched case-insensitively, including the normal `characterId`, `name`, and `sortId` spelling.
+
+Normal CSS mod characters are always available when the Mod filter is enabled. **Show CSS hidden characters** controls only entries from the configured CSS hidden catalog, defaults off, and is remembered. IDs found only while indexing transformation or utility JSON do not become fake roster rows; use **Manual / custom ID** when an exact ID is intentionally absent from the configured catalogs.
+
+Use the sort field and adjacent direction arrow to order the same list by name, character ID, or roster type in either direction. The reusable character picker has the same controls. Search boxes in the catalog, picker, donor library, and guides have an adjacent clear button.
+
 ## Build one combined JSON
 
 Open **Quick Build** and choose a large workflow button. The old task rail is not part of the completion path.
+
+To continue an existing file, open it and choose **Edit loaded JSON** or **Edit in Quick Build**. SparkForge detects a single clone from `CreateCharacter`, a transformation/chain from ordinary `SetTransformation` routes, and a fusion from support-character/reciprocal routes. A mixed file shows separate **Edit clone recipe** and **Edit connections** choices instead of guessing. The source is cloned into memory; its original entry names, unknown fields, and unrelated groups stay preserved. The existing filename (without `.json`) is also carried into the export package/build name so overwriting does not require retyping it. Nothing is written until explicit export, and overwriting the source requires approval and a recoverable backup.
 
 Fusion and Clone use four short screens:
 
@@ -32,9 +43,17 @@ Fusion and Clone use four short screens:
 3. review the relevant options;
 4. add the section, then either finish or choose **Customize more?**
 
+The Clone Wizard always creates a complete clone recipe. **Keep the complete base copy** points every required donor-backed `CustomizeCharacter` field at the base character. **Choose what to customize** exposes intro/start-battle and character-select animation donors together, followed by documented behavior, move, aura, stat, and flag fields in three compact tabs. Intro animation is written to `CustomizeCharacter`; character-select animation is written to `SetUIData`. Selected values override the complete baseline while unselected fields keep the base character. Donor rows provide a type-to-search list plus **Search donor** for the fully filtered catalog. Related move switches such as “Use donor Blast 2” stay on the Blast 1 row, and the clone step uses the wizard’s single page scrollbar. For official vanilla and DLC bases, SparkForge fills the predictable costume icon, BPCHR, both players' face chips and character-select portraits, transformation icon, character-select animation, English/Japanese battle voices, and battle SFX paths. Mod asset names are not predictable: the wizard shows a prominent warning and requires every model, image, and audio object path before it will add a mod-base clone. Sparse output is reserved for customizing an existing character.
+
+A ZeroSpark clone is one recipe containing several action entries. `CreateCharacter` establishes the new ID, while `CustomizeCharacter`, `SetCostume`, `SetUIData`, and `SetAudioFiles` carry fields that are not legal inside `CreateCharacter`. SparkForge keeps these entries in one clone section and one JSON group; choosing donor overrides modifies that complete `CustomizeCharacter` entry rather than adding a second sparse entry.
+
+DLC and modded move donors are **experimental and hit or miss**. The JSON can request the donor ID, but it cannot prove that the donor's move assets are available in the receiving slot or compatible at runtime. Some combinations work; incompatible ones may fall back to the clone source's move or another move, especially when putting an Ultimate into Blast 1/2. SparkForge preserves the requested value but never labels that runtime behavior as verified. Always test DLC and modded move donors in game.
+
+Controller hints appear beside move choices: **Blast 1** is Square on PlayStation / X on Xbox; **Blast 2** is Triangle / Y; **Skill 1** is D-pad Up or Down; and **Skill 2** is D-pad Left or Right.
+
 Follow-up changes are added to the same in-memory document. A fusion follow-up targets the fusion result, and a clone follow-up targets the newly created clone; recipe characters are not changed. Common follow-ups include aura, attacks, intro/select animations, costume/UI, audio, and transformations.
 
-Use **Undo last section** to remove the most recently added in-memory section. **Start new** clears the combined build only after the user chooses it; opening another Quick Build tool does not discard completed sections.
+Use **Undo last section** to remove the most recently added in-memory section. **Start new** clears both the combined build and the transformation graph; reopening Chain Wizard begins cleanly. Opening another Quick Build tool without choosing **Start new** does not discard completed sections.
 
 A blank optional field is omitted. For example, choosing only Blast 1 does not add an empty Blast 2 or Ultimate field. Required fields and fields with established mandatory defaults are still emitted and validated.
 
@@ -54,6 +73,18 @@ Examples:
 - Under **Blast 1**, **Use this donor's Ultimate** keeps the chosen Blast 1 donor but copies the donor's ultimate into the target's first blast slot.
 
 Every substitution requires the donor in the same card. Unselected donor fields and unchecked substitution flags are omitted.
+
+## Choose aura data
+
+**Quick Build > Aura / Visuals** keeps character donors and persistent aura keys separate:
+
+- **Regular aura donor** and **Kaioken aura donor** are character IDs. Type a character name or ID in the combo, or open the searchable character picker.
+- **Battle always-aura key** and **General always-aura key** are exact loader strings. Their lists contain all 31 entries in the built-in reference, each with a plain-English effect summary and its exact Japanese key.
+- Type English wording or the exact key to jump through an always-aura list. Hover a choice for its complete description.
+- Some translated reference descriptions are tentative or intentionally blank. SparkForge labels that uncertainty instead of inventing behavior. Final visual and sound behavior still requires an in-game test.
+- A key imported from an existing JSON remains preserved even when it is not in the built-in list; it is labeled unverified rather than silently replaced.
+
+The searchable Field Guide also lists eight known accessory IDs and marks the three development-only entries. SparkForge does not autofill `SetAccesory`: the available action reference names both `ItemID` and `AccesoryCall`, and no independent known-good fixture currently proves which field consumes those IDs. The stage and BGM lists are not Quick Build controls because the documented action schema contains no supported stage- or BGM-editing action.
 
 ## Build a transformation chain
 
@@ -96,9 +127,9 @@ Normal slots are exactly:
 
 SparkForge never recommends Slot 4 or higher. An imported out-of-range slot is preserved and labeled unsupported until the user explicitly corrects it. Advanced mode can retain an experimental value only after confirmation.
 
-Use **Check conflict** to inspect the selected panel/slot. **Use suggested free slot** applies a supported free value from 0–3. A branching source cannot safely use the same panel and slot for two competing results.
+For a new branch from the same source, SparkForge starts with the next clockwise slot on the same panel: 0 → 1 → 2 → 3 → 0. **Check again** inspects the selected panel/slot. **Apply smart fix** chooses the least-conflicted supported coordinate, preferring the same panel and the next clockwise slot. A branching source cannot safely use the same panel and slot for two competing results.
 
-Conflict checks cover the current in-memory chain and configured/indexed JSON folders. SparkForge cannot prove every slot occupied by the unmodified base game, so popular characters and all final output still require an in-game test.
+Conflict checks cover the current in-memory chain and configured/indexed JSON folders. Occupancy is scoped to the exact source character and, for fusion-style routes, the exact support/partner character. Different source IDs may use the same panel and slot. A known indexed collision appears beside the route before it is accepted; choose the smart fix, edit manually, or explicitly acknowledge only that indexed warning. A same-chain collision remains blocking. SparkForge cannot prove every slot occupied by the unmodified base game, so popular characters and all final output still require an in-game test.
 
 ### Revert footnotes
 
@@ -119,7 +150,8 @@ Choose **Open advanced graph** only when free-form placement or direct graph man
 1. Review the generated JSON.
 2. Validate the current workflow or graph.
 3. Resolve any required-field, unsupported-slot, or conflict finding.
-4. Export to a new package or selected JSON destination.
+4. Choose the destination type. Package folder name appears only for an Unverum package because other export types do not use it.
+5. Select **Export**. Validation, overwrite confirmation, live-write confirmation, and backup handling run directly from this final step without a duplicate export window.
 
 Quick Build package output includes the package metadata required for the selected package kind. Temporary files, test results, source files, and development build folders are not package content.
 
@@ -131,6 +163,9 @@ Saving over an existing working document uses the guarded persistence path. Back
 - **Transformation Chain** is a two-link forward chain starter. **Transformation + Revert** is the separate forward-and-return example.
 - **Guides & FAQ** is searchable by field name, task, error text, or concept.
 - **Donor Library** explains built-in donor pairs and compatibility notes.
-- **Diagnostics** checks conflicts, duplicates, transform maps, readiness, and icon paths.
+- **Diagnostics** checks conflicts, duplicates, transform maps, readiness, and icon paths. It reports one finding per occupied source/support/panel/slot coordinate, collapses exact Direct/Unverum mirrors, separates same-file errors from potential cross-file collisions, and ignores unrelated JSON databases that do not declare `ZeroSparkVersion`.
+- **Diagnostics > Conflicts** groups findings by exact source character ID. Each character card shows its portrait or initials and confirmed/potential count; selecting it reveals why each panel/slot coordinate conflicts. Select one finding and one affected file, preview the exact route and proposed supported slot, then explicitly approve the write. SparkForge creates a non-loader-visible backup before overwriting and keeps **Restore last conflict backup** beside the repair. There is no bulk repair.
+- **Diagnostics > Duplicates** explains why semantically identical actions were grouped, lists every matching file and entry, and limits removal preview to an exact duplicate in the currently open working copy. Cross-file matches remain inspect-only.
+- **Diagnostics > Transform Map** is a read-only route inventory for the character currently selected on the Characters tab. Selecting a route reveals its source file, direction, panel/slot, cost, HP recovery, support character, animation, and classification.
 
 If a workflow still feels ambiguous, first check the selected target/source/result cards and the status card. Those two areas identify what SparkForge will change and whether the most recent action was accepted.

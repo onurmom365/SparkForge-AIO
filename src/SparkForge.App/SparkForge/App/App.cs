@@ -70,8 +70,9 @@ public sealed partial class App : Application, IDisposable
             string userLibraryPath = (string.IsNullOrWhiteSpace(result.DonorLibraryPath) ? Path.Combine(settingsLocation.RootDirectory, "donors.json") : result.DonorLibraryPath);
             DonorLibraryService donorService = new DonorLibraryService(atomicJsonFileWriter, userLibraryPath);
             SchemaActionBuilderService schemaActionBuilderService = new SchemaActionBuilderService(jsonDocumentService);
-            QuickBuildViewModel quickBuildViewModel = new QuickBuildViewModel(workspace, catalogService, portraitService, donorService, schemaActionBuilderService, new QuickBuildExportService(jsonDocumentService, jsonWritePipeline, schemaActionBuilderService, packageRoutingService, packageCreationService, registrations), new SlotRecommendationService(), new TransformationGraphService(jsonDocumentService), new WindowsPathDiscoveryService(), jsonDocumentService, new WindowsCharacterPickerService(catalogService, portraitService), dialogs);
-            convergenceWorkspace = new ConvergenceWorkspaceViewModel(workspace, catalogService, portraitService, donorService, schemaActionBuilderService, new JsonReferenceIndexService(jsonDocumentService), new ProjectDiagnosticsService(), new DependencyDiscoveryService(), new DpEditorService(atomicJsonFileWriter), new IconManagerService(), new UploadPreparationService(), new MirrorSyncService(jsonDocumentService, jsonWritePipeline, mirrorClassificationService), builtInTemplateCatalog, new TemplateLibraryService(builtInTemplateCatalog, jsonDocumentService, atomicJsonFileWriter, Path.Combine(settingsLocation.WorkspaceDirectory, "Templates")), new ProjectSnapshotService(), new DocumentMaintenanceService(jsonDocumentService), jsonDocumentService, atomicJsonFileWriter, Path.Combine(settingsLocation.WorkspaceDirectory, "Snapshots"), inspector, logService, quickBuildViewModel);
+            SlotRecommendationService slotRecommendationService = new SlotRecommendationService();
+            QuickBuildViewModel quickBuildViewModel = new QuickBuildViewModel(workspace, catalogService, portraitService, donorService, schemaActionBuilderService, new QuickBuildExportService(jsonDocumentService, jsonWritePipeline, schemaActionBuilderService, packageRoutingService, packageCreationService, registrations), slotRecommendationService, new TransformationGraphService(jsonDocumentService), new WindowsPathDiscoveryService(), jsonDocumentService, new WindowsCharacterPickerService(catalogService, portraitService), dialogs);
+            convergenceWorkspace = new ConvergenceWorkspaceViewModel(workspace, catalogService, portraitService, donorService, schemaActionBuilderService, new JsonReferenceIndexService(jsonDocumentService), new ProjectDiagnosticsService(), new ConflictRepairService(jsonDocumentService, atomicJsonFileWriter, slotRecommendationService), new DependencyDiscoveryService(), new DpEditorService(atomicJsonFileWriter), new IconManagerService(), new UploadPreparationService(), new MirrorSyncService(jsonDocumentService, jsonWritePipeline, mirrorClassificationService), builtInTemplateCatalog, new TemplateLibraryService(builtInTemplateCatalog, jsonDocumentService, atomicJsonFileWriter, Path.Combine(settingsLocation.WorkspaceDirectory, "Templates")), new ProjectSnapshotService(), new DocumentMaintenanceService(jsonDocumentService), jsonDocumentService, atomicJsonFileWriter, Path.Combine(settingsLocation.WorkspaceDirectory, "Snapshots"), inspector, logService, quickBuildViewModel);
             quickBuildViewModel.AdvancedPreviewProvider = convergenceWorkspace.PreviewAdvancedForExport;
             MainWindow mainWindow = (MainWindow)(base.MainWindow = new MainWindow(convergenceWorkspace));
             if (startupSmokeMode)
@@ -87,6 +88,13 @@ public sealed partial class App : Application, IDisposable
         {
             if (startupSmokeMode)
             {
+                try
+                {
+                    logService?.WriteAsync("Fatal", "Startup smoke failed", ex.ToString(), ex).GetAwaiter().GetResult();
+                }
+                catch
+                {
+                }
                 Shutdown(1);
                 return;
             }

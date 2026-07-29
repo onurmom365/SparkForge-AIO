@@ -25,16 +25,6 @@ public partial class QuickBuildWorkspace : UserControl, IComponentConnector
         GraphCanvas.FitGraph();
     }
 
-    private void OpenExportClick(object sender, RoutedEventArgs e)
-    {
-        if (base.DataContext is QuickBuildViewModel viewModel)
-        {
-            QuickBuildExportDialog quickBuildExportDialog = new QuickBuildExportDialog(viewModel);
-            quickBuildExportDialog.Owner = Window.GetWindow(this);
-            quickBuildExportDialog.ShowDialog();
-        }
-    }
-
     private void GraphConnectionRequested(object? sender, GraphConnectionRequestedEventArgs e)
     {
         if (base.DataContext is QuickBuildViewModel quickBuildViewModel)

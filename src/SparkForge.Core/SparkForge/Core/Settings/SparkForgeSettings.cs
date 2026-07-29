@@ -5,7 +5,7 @@ namespace SparkForge.Core.Settings;
 
 public sealed record SparkForgeSettings
 {
-    public int Version { get; init; } = 1;
+    public int Version { get; init; } = 2;
 
     public string? GameRoot { get; init; }
 
@@ -59,6 +59,8 @@ public sealed record SparkForgeSettings
     public bool ScanOnStartup { get; init; } = true;
 
     public bool CacheIndexes { get; init; } = true;
+
+    public bool ShowHiddenCharacters { get; init; }
 
     public string Theme { get; init; } = "System";
 

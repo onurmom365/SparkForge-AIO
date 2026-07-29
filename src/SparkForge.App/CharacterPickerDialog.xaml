@@ -9,15 +9,31 @@
     </Grid.RowDefinitions>
     <StackPanel>
       <TextBlock FontWeight="SemiBold" Text="Search by character name or ID" />
-      <TextBox Name="SearchBox" AutomationProperties.Name="Search by character name or ID" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" />
+      <Grid>
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+        <TextBox Name="SearchBox" AutomationProperties.Name="Search by character name or ID" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" />
+        <Button Grid.Column="1" MinWidth="36" Padding="7,3" Content="×" ToolTip="Clear search" Command="{Binding ClearSearchCommand}" />
+      </Grid>
     </StackPanel>
     <WrapPanel Grid.Row="1" Margin="0,8">
       <TextBlock Margin="3,7" Foreground="{DynamicResource SparkMutedBrush}" Text="Show:" />
       <CheckBox Content="Vanilla" IsChecked="{Binding IncludeVanilla}" />
       <CheckBox Content="DLC" IsChecked="{Binding IncludeDlc}" />
       <CheckBox Content="Modded / custom" IsChecked="{Binding IncludeModded}" />
-      <CheckBox Content="Hidden" IsChecked="{Binding IncludeHidden}" />
+      <CheckBox Content="Hidden CSS entries"
+                ToolTip="Off by default. This controls entries from the configured CSS hidden catalog; normal CSS mod characters remain visible."
+                IsChecked="{Binding IncludeHidden}" />
       <CheckBox Content="Chrono" IsChecked="{Binding IncludeChrono}" />
+      <TextBlock Margin="14,7,3,0" Foreground="{DynamicResource SparkMutedBrush}" Text="Sort:" />
+      <ComboBox Width="145" ItemsSource="{Binding SortFields}" SelectedItem="{Binding SelectedSortField}" />
+      <Button MinWidth="40"
+              FontSize="17"
+              Content="{Binding SortDirectionGlyph}"
+              ToolTip="{Binding SortDirectionLabel, StringFormat=Sort {0}}"
+              Command="{Binding ToggleSortDirectionCommand}" />
     </WrapPanel>
     <Grid Row="2">
       <Grid.ColumnDefinitions>
@@ -64,7 +80,7 @@
             </Grid>
           </Border>
           <TextBlock Margin="0,8,0,0" FontSize="20" FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding SelectedCharacter.Name}" />
-          <TextBlock Margin="0,3,0,0" TextWrapping="Wrap" Text="{Binding SelectedCharacter.Form, StringFormat=Form: {0}}" />
+          <TextBlock Margin="0,3,0,0" TextWrapping="Wrap" Text="{Binding SelectedCharacter.Form}" />
           <TextBlock Margin="0,3,0,0" FontFamily="Consolas" Text="{Binding SelectedCharacter.Id, StringFormat=ID: {0}}" />
           <Border HorizontalAlignment="Left" Margin="0,5,0,0" Padding="8,2" Background="{DynamicResource SparkSubtleBrush}" CornerRadius="9">
             <TextBlock FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource SparkAccentBrush}" Text="{Binding SelectedCharacter.RosterLabel}" />
